@@ -106,7 +106,7 @@ func newWorked(t *testing.T, hand func(*websocket.Conn)) *worked {
 			return
 		}
 		defer connection.Close()
-		router.answer(t, connection, r.PathValue("id"))
+		router.answer(connection, r.PathValue("id"))
 	})
 
 	mux.HandleFunc("GET /v1/dispatch", func(w http.ResponseWriter, r *http.Request) {
@@ -146,7 +146,7 @@ func (s *socket) WriteJSON(frame any) error {
 }
 
 // answer holds one session's socket, collecting the tool results sent back on it.
-func (w *worked) answer(t *testing.T, connection *websocket.Conn, id string) {
+func (w *worked) answer(connection *websocket.Conn, id string) {
 	replies := make(chan stream.Frame, 8)
 	w.mu.Lock()
 	w.sessions[id] = replies
