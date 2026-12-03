@@ -57,13 +57,17 @@ type Config struct {
 	// it was routed to. Naming both this and Agent is refused, since there is no sensible
 	// answer when they disagree.
 	ConfigID string
+	// STS is a speech-to-speech model target (e.g. "sts-fast"), replacing LLM, STT and TTS.
+	STS string
 	// LLM is the model that answers.
 	LLM string
 	// STT is the model that transcribes.
 	STT string
 	// TTS is the model that speaks.
-	TTS   string
-	Video *acceleration.SessionVideo
+	TTS string
+	// Interim asks the session events socket to forward live user speech revisions (hearing).
+	Interim bool
+	Video   *acceleration.SessionVideo
 	// Voice is a provider's own voice id, or one of your voices by id or by name. Prefix it
 	// with custom: to mean only yours: a name that is not one of yours is then refused
 	// instead of passed to the provider's library. A native (sts) agent takes the vendor's
@@ -174,12 +178,18 @@ type Participant struct {
 // left. The fields below are filled from whichever of those carry them, and Frame
 // is the whole thing for anything they do not cover.
 type Event struct {
-	Kind        string
-	Text        string
-	Participant Participant
-	PendingWork bool
-	Interrupted bool
-	Error       string
+	Kind             string
+	Text             string
+	LineID           string
+	InReplyTo        string
+	Replace          bool
+	Revision         int
+	ProviderFinality string
+	CaptureStatus    string
+	Participant      Participant
+	PendingWork      bool
+	Interrupted      bool
+	Error            string
 	// Files are what a task_settled's code handed back, uploaded where the person can see
 	// them.
 	Files []Attachment
@@ -430,6 +440,9 @@ func (p *Pipeline) Watch(ctx context.Context, session *acceleration.Session) err
 	if resumable {
 		asked.Set("resumable", "true")
 	}
+	if p.config.Interim {
+		asked.Set("interim", "true")
+	}
 	socket := p.socketFor(backend, credentials, session.Id, asked)
 	if err := socket.Open(ctx); err != nil {
 		// The session is live in the backend even though nothing here can watch it, so it
@@ -675,6 +688,7 @@ func (p *Pipeline) request(call Call) acceleration.CreateSessionRequest {
 	setString(&request.ProjectId, call.ProjectID)
 	setString(&request.Agent, p.config.Agent)
 	setString(&request.ConfigId, p.config.ConfigID)
+	setString(&request.Sts, p.config.STS)
 	setString(&request.Llm, p.config.LLM)
 	setString(&request.Stt, p.config.STT)
 	setString(&request.Tts, p.config.TTS)
@@ -1333,12 +1347,18 @@ func (p *Pipeline) stopWatching() {
 // eventOf fills in the fields the frames that carry them have in common.
 func eventOf(frame Frame) Event {
 	event := Event{
-		Kind:        frame.Type(),
-		Text:        frame.String("text"),
-		Interrupted: frame.Bool("interrupted"),
-		PendingWork: frame.Bool("pending_work"),
-		Error:       frame.String("error"),
-		Frame:       frame,
+		Kind:             frame.Type(),
+		Text:             frame.String("text"),
+		LineID:           frame.String("line_id"),
+		InReplyTo:        frame.String("in_reply_to"),
+		Replace:          frame.Bool("replace"),
+		Revision:         frame.Int("revision"),
+		ProviderFinality: frame.String("provider_finality"),
+		CaptureStatus:    frame.String("capture_status"),
+		Interrupted:      frame.Bool("interrupted"),
+		PendingWork:      frame.Bool("pending_work"),
+		Error:            frame.String("error"),
+		Frame:            frame,
 	}
 	event.ToolCall, _ = toolCallOf(frame)
 	files, _ := frame["files"].([]any)

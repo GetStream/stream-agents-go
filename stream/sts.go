@@ -66,6 +66,69 @@ type Turn struct {
 	Frame Frame
 }
 
+// STSTranscript is one standardized input or output transcript update from /v1/sts/stream.
+type STSTranscript struct {
+	// Role is "user" for input_transcript frames and "assistant" for output_transcript frames.
+	Role             string
+	Participant      string
+	ResponseID       string
+	Generation       int
+	SegmentID        string
+	EventID          string
+	Mode             string
+	Text             string
+	Snapshot         string
+	Language         string
+	Revision         int
+	ProviderFinality string
+	GroupClosed      bool
+	CaptureStatus    string
+	StartMs          *int64
+	EndMs            *int64
+}
+
+// Transcript decodes an input_transcript or output_transcript frame into a typed
+// STSTranscript, reporting false for audio chunks and other frame types.
+func (t Turn) Transcript() (STSTranscript, bool) {
+	if t.Frame == nil {
+		return STSTranscript{}, false
+	}
+	var role string
+	switch t.Frame.Type() {
+	case "input_transcript":
+		role = "user"
+	case "output_transcript":
+		role = "assistant"
+	default:
+		return STSTranscript{}, false
+	}
+	parsed := STSTranscript{
+		Role:             role,
+		Participant:      t.Frame.String("participant"),
+		ResponseID:       t.Frame.String("id"),
+		Generation:       t.Frame.Int("generation"),
+		SegmentID:        t.Frame.String("segment_id"),
+		EventID:          t.Frame.String("event_id"),
+		Mode:             t.Frame.String("mode"),
+		Text:             t.Frame.String("text"),
+		Snapshot:         t.Frame.String("snapshot"),
+		Language:         t.Frame.String("language"),
+		Revision:         t.Frame.Int("revision"),
+		ProviderFinality: t.Frame.String("provider_finality"),
+		GroupClosed:      t.Frame.Bool("group_closed"),
+		CaptureStatus:    t.Frame.String("capture_status"),
+	}
+	if raw, ok := t.Frame["start_ms"].(float64); ok {
+		v := int64(raw)
+		parsed.StartMs = &v
+	}
+	if raw, ok := t.Frame["end_ms"].(float64); ok {
+		v := int64(raw)
+		parsed.EndMs = &v
+	}
+	return parsed, true
+}
+
 // Conversation is one open speech-to-speech socket.
 type Conversation struct {
 	socket *Socket
@@ -84,6 +147,16 @@ func (c *Conversation) Say(text string) error {
 // Instruct changes the system prompt, on the models that allow it mid-session.
 func (c *Conversation) Instruct(instructions string) error {
 	return c.socket.Send(Frame{"type": "instructions", "instructions": instructions})
+}
+
+// SetTools replaces the tools the model may call, on the models that allow it mid-session.
+func (c *Conversation) SetTools(tools []Tool) error {
+	return c.socket.Send(Frame{"type": "tools", "tools": tools})
+}
+
+// SendFrame sends an image frame (data URI or URL) to a vision-capable speech-to-speech model.
+func (c *Conversation) SendFrame(imageURL string) error {
+	return c.socket.Send(Frame{"type": "frame", "image_url": imageURL})
 }
 
 // Answer returns what a tool produced against the call that asked for it.
