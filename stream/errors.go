@@ -33,9 +33,9 @@ type RouterError struct {
 	// internal, unavailable and a few more. Empty when what answered was not the router, such
 	// as a proxy.
 	Type string
-	// Code is what went wrong, for a program to branch on: not_configured,
-	// validation_failed, server_side_only, session_not_found and others. More are added, so
-	// expect one this SDK has never heard of.
+	// Code is what went wrong. A program branches on it: not_configured, validation_failed,
+	// server_side_only, not_found and others. The router adds more codes, so expect a code
+	// that this SDK does not know.
 	Code string
 	// Message is what went wrong, for a person to read. When the answer was not the
 	// router's envelope it is the body as it arrived, or the status when there was none.

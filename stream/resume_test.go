@@ -53,7 +53,7 @@ func (r *restartable) start() {
 		}
 		r.mu.Unlock()
 		if serve == nil {
-			http.Error(w, `{"error":{"message":"no such session","type":"not_found","code":"session_not_found"}}`, http.StatusNotFound)
+			http.Error(w, `{"error":{"message":"no such session","type":"not_found","code":"not_found"}}`, http.StatusNotFound)
 			return
 		}
 		connection, err := (&websocket.Upgrader{}).Upgrade(w, req, nil)

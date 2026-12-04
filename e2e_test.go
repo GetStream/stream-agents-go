@@ -74,7 +74,7 @@ func router(t *testing.T) stream.Backend {
 // than any other failure of a search.
 func cannotSearch(err error) bool {
 	var refused *stream.RouterError
-	return errors.As(err, &refused) && (refused.Code == "not_configured" || refused.Code == "modality_not_routed")
+	return errors.As(err, &refused) && refused.Code == "not_configured"
 }
 
 // forget deletes the agent configs and skills a test stored, by name, and the knowledge

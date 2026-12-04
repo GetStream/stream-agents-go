@@ -297,14 +297,14 @@ func newRouter(t *testing.T) *router {
 	// an id of its own, so a session id read as a call id is unknown.
 	unknownCall := func(w http.ResponseWriter) {
 		answer(w, http.StatusNotFound, acceleration.ErrorResponse{Error: acceleration.ErrorDetail{
-			Message: "unknown call", Type: acceleration.ErrorTypeNotFound, Code: "call_not_found",
+			Message: "unknown call", Type: acceleration.ErrorTypeNotFound, Code: "not_found",
 		}})
 	}
 	mux.HandleFunc("GET /v1/agents/sessions/{id}/tokens", func(w http.ResponseWriter, r *http.Request) {
 		backend.record(r)
 		if r.PathValue("id") != "session-1" {
 			answer(w, http.StatusNotFound, acceleration.ErrorResponse{Error: acceleration.ErrorDetail{
-				Message: "no such session", Type: acceleration.ErrorTypeNotFound, Code: "session_not_found",
+				Message: "no such session", Type: acceleration.ErrorTypeNotFound, Code: "not_found",
 			}})
 			return
 		}
@@ -350,8 +350,8 @@ func newRouter(t *testing.T) *router {
 		if r.PathValue("id") == "someone-elses" {
 			w.Header().Set(stream.RequestIDHeader, "request-1")
 			answer(w, http.StatusNotFound, acceleration.ErrorResponse{Error: acceleration.ErrorDetail{
-				Message: "unknown session", Type: acceleration.ErrorTypeNotFound, Code: "session_not_found",
-				DocUrl: "https://getstream.io/agents/docs/api/errors/#session_not_found",
+				Message: "unknown session", Type: acceleration.ErrorTypeNotFound, Code: "not_found",
+				DocUrl: "https://getstream.io/agents/docs/api/errors/#not_found",
 			}})
 			return
 		}
@@ -1237,8 +1237,8 @@ func TestASessionsMetricsOfAnUnknownSessionAreRefused(t *testing.T) {
 	_, decisions := sessions.Decisions(t.Context(), "someone-elses")
 
 	var refused *stream.RouterError
-	if !errors.As(tokens, &refused) || refused.Code != "session_not_found" {
-		t.Errorf("the tokens of an unknown session came back as %v, want session_not_found", tokens)
+	if !errors.As(tokens, &refused) || refused.Code != "not_found" {
+		t.Errorf("the tokens of an unknown session came back as %v, want not_found", tokens)
 	}
 	for read, err := range map[string]error{"timeline": timeline, "decisions": decisions} {
 		if !errors.Is(err, ErrNoCall) {
@@ -1694,9 +1694,9 @@ func TestARefusalCarriesEverythingTheRouterSaid(t *testing.T) {
 		DocURL: refused.DocURL, RequestID: refused.RequestID, Operation: refused.Operation,
 	}
 	want := stream.RouterError{
-		Status: http.StatusNotFound, Type: "not_found", Code: "session_not_found",
+		Status: http.StatusNotFound, Type: "not_found", Code: "not_found",
 		Message:   "unknown session",
-		DocURL:    "https://getstream.io/agents/docs/api/errors/#session_not_found",
+		DocURL:    "https://getstream.io/agents/docs/api/errors/#not_found",
 		RequestID: "request-1",
 		Operation: "deleting session someone-elses",
 	}

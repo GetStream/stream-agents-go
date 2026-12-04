@@ -176,7 +176,7 @@ func refuseConnection(w http.ResponseWriter, message string) {
 
 func connectionNotFound(w http.ResponseWriter) {
 	answer(w, http.StatusNotFound, acceleration.ErrorResponse{Error: acceleration.ErrorDetail{
-		Type: "not_found", Code: "connection_not_found", Message: "no such connection",
+		Type: "not_found", Code: "not_found", Message: "no such connection",
 	}})
 }
 
@@ -295,7 +295,7 @@ func TestAUsersConnectionIsReachedOnlyAsThem(t *testing.T) {
 		deleted := connections.Delete(t.Context(), *created.Id, ConnectionOptions{UserID: user})
 		for name, err := range map[string]error{"read": read, "authorized": authorized, "deleted": deleted} {
 			var refused *stream.RouterError
-			if !errors.As(err, &refused) || refused.Status != http.StatusNotFound || refused.Code != "connection_not_found" {
+			if !errors.As(err, &refused) || refused.Status != http.StatusNotFound || refused.Code != "not_found" {
 				t.Errorf("anya's connection %s as %q: %v", name, user, err)
 			}
 		}
@@ -374,7 +374,7 @@ func TestDeletingAConnectionRemovesIt(t *testing.T) {
 	if _, err := connections.Get(t.Context(), *created.Id, ConnectionOptions{UserID: "anya"}); !errors.As(err, &refused) || refused.Status != http.StatusNotFound {
 		t.Errorf("the deleted connection was read: %v", err)
 	}
-	if err := connections.Delete(t.Context(), *created.Id, ConnectionOptions{UserID: "anya"}); !errors.As(err, &refused) || refused.Code != "connection_not_found" {
+	if err := connections.Delete(t.Context(), *created.Id, ConnectionOptions{UserID: "anya"}); !errors.As(err, &refused) || refused.Code != "not_found" {
 		t.Errorf("deleting it again answered %v", err)
 	}
 }

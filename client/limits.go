@@ -304,8 +304,8 @@ func (s *SpendLimits) Delete(ctx context.Context, limitID int64) error {
 
 // Grant gives a subject a one-time amount past its spent limits.
 //
-// The router refuses with Code no_limit (404: the subject has no limit of the customer's to
-// grant past), invalid_expiry or too_many_grants.
+// The router can refuse with Code no_limit (409), invalid_expiry or too_many_grants.
+// Code no_limit means that the subject has no limit of the customer to grant past.
 func (s *SpendLimits) Grant(ctx context.Context, grant Grant) (acceleration.LimitGrant, error) {
 	if grant.Reason == "" {
 		return acceleration.LimitGrant{}, errors.New("client: a grant needs a reason")

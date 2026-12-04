@@ -12,8 +12,8 @@ import (
 )
 
 const notFound = `{"error": {"message": "no router config is called healthcare", "type": "not_found",
-	"code": "router_config_not_found",
-	"doc_url": "https://getstream.io/agents/docs/api/errors/#router_config_not_found"}}`
+	"code": "not_found",
+	"doc_url": "https://getstream.io/agents/docs/api/errors/#not_found"}}`
 
 // refusing is a router that answers everything with one failure, the way it or a proxy in
 // front of it would.
@@ -117,9 +117,9 @@ func TestARefusalCarriesEverythingTheRouterSaid(t *testing.T) {
 	want := RouterError{
 		Status:    http.StatusNotFound,
 		Type:      "not_found",
-		Code:      "router_config_not_found",
+		Code:      "not_found",
 		Message:   "no router config is called healthcare",
-		DocURL:    "https://getstream.io/agents/docs/api/errors/#router_config_not_found",
+		DocURL:    "https://getstream.io/agents/docs/api/errors/#not_found",
 		RequestID: "request-1",
 		opening:   "stream",
 	}
