@@ -485,6 +485,18 @@ The router sends every call of them here. A worker that also answers calls or me
 them with `dispatch.Host(api, time.Minute)` before `Run`. Either stops if the router refuses
 the tools.
 
+The worker logs the tools it runs as it starts, a tool that fails, and every minute that saw
+calls, how many it has handled, their average and p99 time, its success rate and how many
+failed. It logs to `slog.Default()` unless the client was made with a logger of its own, and a
+discarding one keeps it quiet:
+
+```go
+api, err := client.New(stream.Backend{}, client.WithLogger(slog.New(slog.DiscardHandler)))
+```
+
+A worker built with `stream.NewDispatch` or `agents.NewDispatch` takes `Logger` in its options
+instead.
+
 `sdks/go/examples/dispatch` is the whole of it, and
 `examples/voice_agents/chat_support` is the Python one.
 

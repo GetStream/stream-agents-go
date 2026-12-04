@@ -23,6 +23,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"sync"
@@ -42,6 +43,8 @@ type Client struct {
 	watcher *watcher
 	// tools are the app's, registered once for every agent and run by RunDispatch.
 	tools *tools.Registry
+	// logger is where RunDispatch logs (WithLogger), nil for slog.Default().
+	logger *slog.Logger
 
 	// mu guards the Stream client, which is built on the first conversation that asks for
 	// chat or video and shared by every one after it.
@@ -73,10 +76,10 @@ func New(backend stream.Backend, options ...Option) (*Client, error) {
 	// Only the transport the first client set is recognised: one wrapped again around it,
 	// for tracing say, is read twice.
 	if heard := heardBy(resolved.HTTPClient); heard != nil && watching.usage == nil && watching.warned == nil {
-		return &Client{backend: resolved, watcher: heard, tools: tools.NewRegistry()}, nil
+		return &Client{backend: resolved, watcher: heard, tools: tools.NewRegistry(), logger: watching.logger}, nil
 	}
 	resolved.HTTPClient = watching.transport(resolved.HTTPClient)
-	return &Client{backend: resolved, watcher: watching, tools: tools.NewRegistry()}, nil
+	return &Client{backend: resolved, watcher: watching, tools: tools.NewRegistry(), logger: watching.logger}, nil
 }
 
 // SetUser says who this client is acting for, and hands over the token that proves it.
@@ -102,7 +105,7 @@ func (c *Client) SetUser(userID, token string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Client{backend: resolved, watcher: c.watcher, tools: c.tools}, nil
+	return &Client{backend: resolved, watcher: c.watcher, tools: c.tools, logger: c.logger}, nil
 }
 
 // ServerSide says whether this client speaks for the app itself rather than for one user.
@@ -136,8 +139,13 @@ func (c *Client) Tools() *tools.Registry { return c.tools }
 // RunDispatch runs the app's tools for every session they are offered to, whoever opened it,
 // until ctx is done. A tool's own timeout (tools.Timeout) is how long the router waits for
 // one of its calls; without one it waits 30 seconds.
+//
+// It logs to the client's logger (WithLogger, slog.Default() without it) which tools it runs,
+// each call that fails and, every minute it has answered any, how many calls it has handled,
+// how long they took and how many failed. WithLogger(slog.New(slog.DiscardHandler)) turns
+// that off.
 func (c *Client) RunDispatch(ctx context.Context) error {
-	dispatch, err := stream.NewDispatch(stream.DispatchOptions{Backend: c.backend})
+	dispatch, err := stream.NewDispatch(stream.DispatchOptions{Backend: c.backend, Logger: c.logger})
 	if err != nil {
 		return err
 	}

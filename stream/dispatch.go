@@ -28,6 +28,8 @@ const (
 	defaultCapacity = 4
 	// defaultReportEvery is how often a worker says how it is doing.
 	defaultReportEvery = 15 * time.Second
+	// defaultLogEvery is how often a worker hosting tools logs how their calls went.
+	defaultLogEvery = time.Minute
 	// pongWait is how long a round trip is given before the last measurement is kept
 	// instead. A figure that is out of date is more use than a zero.
 	pongWait = 5 * time.Second
@@ -137,8 +139,14 @@ type DispatchOptions struct {
 	// ReportEvery is how often to tell the router how this process is doing. Zero is
 	// every fifteen seconds.
 	ReportEvery time.Duration
-	// Logger is where the worker reports what it could not do. Nil uses the default.
+	// Logger is where the worker reports what it could not do, and, hosting tools, which it
+	// runs, each one that fails and how their calls went. Nil uses slog.Default();
+	// slog.New(slog.DiscardHandler) logs nothing.
 	Logger *slog.Logger
+	// LogEvery is how often a worker hosting tools logs how many calls it has handled, how
+	// long they took and how many failed, when any were answered since it last did. Zero is
+	// every minute.
+	LogEvery time.Duration
 }
 
 // Dispatch waits for the calls and messages a router cannot answer itself.
@@ -157,6 +165,7 @@ type Dispatch struct {
 	backend     Backend
 	capacity    int
 	reportEvery time.Duration
+	logEvery    time.Duration
 	logger      *slog.Logger
 
 	call    CallHandler
@@ -180,6 +189,11 @@ type Dispatch struct {
 	pong chan struct{}
 	// holds are the hosted calls waiting to hear whether they were held.
 	holds holds
+	// hostedCalls are the hosted calls running, by session and id, each with whether the
+	// router cancelled it. Guarded by mu.
+	hostedCalls map[string]*atomic.Bool
+	// toolCalls is how the hosted calls answered so far went, for the log.
+	toolCalls toolCallStats
 
 	firstRetry time.Duration
 }
@@ -195,6 +209,9 @@ func NewDispatch(options DispatchOptions) (*Dispatch, error) {
 	if options.ReportEvery == 0 {
 		options.ReportEvery = defaultReportEvery
 	}
+	if options.LogEvery == 0 {
+		options.LogEvery = defaultLogEvery
+	}
 	if options.Logger == nil {
 		options.Logger = slog.Default()
 	}
@@ -202,8 +219,10 @@ func NewDispatch(options DispatchOptions) (*Dispatch, error) {
 		backend:     options.Backend,
 		capacity:    options.Capacity,
 		reportEvery: options.ReportEvery,
+		logEvery:    options.LogEvery,
 		logger:      options.Logger,
 		pong:        make(chan struct{}, 1),
+		hostedCalls: map[string]*atomic.Bool{},
 		firstRetry:  firstRetry,
 	}, nil
 }
@@ -277,31 +296,99 @@ func (d *Dispatch) runHosted(ctx context.Context, frame Frame) {
 		}
 	}
 	if functions == nil {
+		d.logger.Warn("the router sent a call of a tool this worker does not run", "tool", name)
 		d.tell(Frame{"type": "tool_result", "tool_call_id": id, "id": id, "error": "this worker does not run " + name})
 		return
 	}
 
-	d.logger.Info("running a hosted tool", "tool", name, "session", frame.String("session_id"))
+	d.logger.Debug("running a hosted tool", "tool", name, "session", frame.String("session_id"))
+	key := hostedKey(frame)
+	cancelled := &atomic.Bool{}
+	d.mu.Lock()
+	d.hostedCalls[key] = cancelled
+	d.mu.Unlock()
 	d.running.Add(1)
 	d.active.Add(1)
 	go func() {
 		defer d.running.Done()
 		defer d.active.Add(-1)
+		defer func() {
+			d.mu.Lock()
+			if d.hostedCalls[key] == cancelled {
+				delete(d.hostedCalls, key)
+			}
+			d.mu.Unlock()
+		}()
 
 		// id is tool_call_id under the name a router from before it reads.
 		result := Frame{"type": "tool_result", "tool_call_id": id, "id": id}
-		line := tools.WithLine(ctx, toolLine{send: d.send, holds: &d.holds})
-		output, err := functions.Run(line, toolCallContextOf(frame, ""), name, frame.String("arguments"))
+		started := time.Now()
+		output, err := d.runTool(ctx, functions, frame, name)
+		took := time.Since(started)
 		if err != nil {
-			d.logger.Error("a hosted tool failed", "tool", name, "error", err)
 			result["error"] = err.Error()
 		} else {
 			result["output"] = output.Wire()
+		}
+		// A call the router cancelled, or one cut off by the worker stopping, is not an
+		// answer that says anything about the tool.
+		if !cancelled.Load() && ctx.Err() == nil {
+			d.toolCalls.add(took, err != nil)
+			if err != nil {
+				d.logger.Warn("a hosted tool failed", "tool", name, "error", err)
+			}
 		}
 		if !d.tell(result) {
 			d.logger.Error("a hosted tool's result never reached the router", "tool", name)
 		}
 	}()
+}
+
+// runTool runs one hosted call, answering a tool that panics as one that failed rather than
+// taking every other call on this worker down with it.
+func (d *Dispatch) runTool(ctx context.Context, functions *tools.Registry, frame Frame, name string) (output tools.Output, err error) {
+	defer func() {
+		if panicked := recover(); panicked != nil {
+			err = fmt.Errorf("stream: %s panicked: %v", name, panicked)
+		}
+	}()
+	line := tools.WithLine(ctx, toolLine{send: d.send, holds: &d.holds})
+	return functions.Run(line, toolCallContextOf(frame, ""), name, frame.String("arguments"))
+}
+
+// hostedKey is a hosted call's id within its session: two sessions' models can pick the same
+// one.
+func hostedKey(frame Frame) string {
+	return frame.String("session_id") + "/" + frame.String("id")
+}
+
+// logToolCalls sums up the hosted calls answered so far, unless none was since the last
+// summary.
+func (d *Dispatch) logToolCalls() {
+	summary, ok := d.toolCalls.summary()
+	if !ok {
+		return
+	}
+	d.logger.Info("so far handled tool calls",
+		"handled", summary.handled,
+		"average", rounded(summary.average),
+		"p99", rounded(summary.p99),
+		"success_rate", summary.successRate,
+		"errors", summary.errors)
+}
+
+// summarize logs how the hosted calls went every logEvery, until ctx is done.
+func (d *Dispatch) summarize(ctx context.Context) {
+	ticker := time.NewTicker(d.logEvery)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			d.logToolCalls()
+		}
+	}
 }
 
 // WorkerID is what the router calls this connection, for matching a log line here against
@@ -336,6 +423,11 @@ func (d *Dispatch) LatencyMS() float64 {
 //
 // Work already being handled is waited for on the way out, because dropping a call would
 // hang up on whoever is talking.
+//
+// A worker hosting tools logs which it runs as it starts, each call that fails, and every
+// LogEvery how many calls it has handled since it started, their average and p99 duration,
+// its success rate and its errors. A call the router cancelled is not counted. The last
+// summary is logged on the way out.
 func (d *Dispatch) Run(ctx context.Context) error {
 	if d.call == nil && d.message == nil && len(d.hosted) == 0 {
 		return errors.New("stream: register a handler with OnCall or OnMessage, or Host functions, before waiting for work")
@@ -345,6 +437,15 @@ func (d *Dispatch) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	var hostedNames []string
+	for _, offer := range d.hosted {
+		for _, function := range offer.functions.List() {
+			hostedNames = append(hostedNames, function.Name)
+		}
+	}
+	if len(hostedNames) > 0 {
+		d.logger.Info("running tool dispatch", "tools", hostedNames)
+	}
 	socket, err := d.connect(ctx, backend)
 	if err != nil {
 		return err
@@ -353,9 +454,13 @@ func (d *Dispatch) Run(ctx context.Context) error {
 
 	reporting, done := context.WithCancel(ctx)
 	go d.report(reporting)
+	if len(hostedNames) > 0 {
+		go d.summarize(reporting)
+	}
 	defer func() {
 		done()
 		d.running.Wait()
+		d.logToolCalls()
 	}()
 
 	retry := d.firstRetry
@@ -494,6 +599,11 @@ func (d *Dispatch) read(ctx context.Context, socket *Socket) error {
 			d.holds.answer(frame.String("id"), true)
 		case "tool_cancel":
 			d.holds.answer(frame.String("id"), false)
+			d.mu.Lock()
+			if cancelled := d.hostedCalls[hostedKey(frame)]; cancelled != nil {
+				cancelled.Store(true)
+			}
+			d.mu.Unlock()
 			for _, offer := range d.hosted {
 				offer.functions.Cancel(frame.String("session_id"), frame.String("id"))
 			}
