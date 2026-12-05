@@ -1859,6 +1859,42 @@ func TestSyncSendsRequireApprovalOnEachBindingThatSetsIt(t *testing.T) {
 	}
 }
 
+// TestSyncSendsTemplatesOnlyOnTheBindingThatListsThem catches a loader that drops the
+// templates key, or one that sends an empty templates list on a binding without any.
+func TestSyncSendsTemplatesOnlyOnTheBindingThatListsThem(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "concierge")
+	write(t, root, "agent.yaml", "name: concierge\nconnectors:\n  - name: whatsapp\n    connection: line\n    templates:\n"+
+		"      - {name: appointment_reminder, language: en_US}\n      - {name: appointment_reminder, language: pt_BR}\n"+
+		"  - linear\n")
+	router := newBackend(t)
+	router.answerConnections(func(*http.Request) acceleration.ConnectionPage {
+		return connectionPage("", listedConnection("line", "support"))
+	})
+	agent := agentOn(t, router, Options{Dir: root})
+
+	if _, err := agent.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	router.mu.Lock()
+	defer router.mu.Unlock()
+	sent := router.syncs[0].Connectors
+	if sent == nil || len(*sent) != 2 {
+		t.Fatalf("connectors went as %+v", sent)
+	}
+	whatsapp, linear := (*sent)[0], (*sent)[1]
+	want := []acceleration.WhatsAppTemplate{{Name: "appointment_reminder", Language: "en_US"}, {Name: "appointment_reminder", Language: "pt_BR"}}
+	if whatsapp.Templates == nil || !reflect.DeepEqual(*whatsapp.Templates, want) {
+		t.Errorf("whatsapp went as %+v", whatsapp)
+	}
+	if linear.Templates != nil {
+		t.Errorf("linear went with templates %v", *linear.Templates)
+	}
+	if strings.Count(string(router.syncRaw[0]), `"templates"`) != 1 {
+		t.Errorf("body = %s", router.syncRaw[0])
+	}
+}
+
 // sandboxlessYAML is a connector entry with no sandbox key. Its sync body was probed on
 // e5d6d8057, before agent.yaml read sandbox on a connector.
 // The body now also carries calls, which a sync always sends; an older router ignores it

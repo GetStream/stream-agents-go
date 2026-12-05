@@ -506,6 +506,13 @@ func connectorBinding(ctx context.Context, client *acceleration.ClientWithRespon
 	if entry.Sandbox {
 		binding.Sandbox = &entry.Sandbox
 	}
+	if entry.Templates != nil {
+		templates := make([]acceleration.WhatsAppTemplate, 0, len(*entry.Templates))
+		for _, template := range *entry.Templates {
+			templates = append(templates, acceleration.WhatsAppTemplate{Name: template.Name, Language: template.Language})
+		}
+		binding.Templates = &templates
+	}
 	if entry.Connection == nil {
 		return binding, nil
 	}

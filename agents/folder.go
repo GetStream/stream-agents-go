@@ -329,6 +329,20 @@ type ConnectorSettings struct {
 	// given and gave back: none, or a duration such as 12h or 30d. Empty is as long as the
 	// session.
 	OutputRetention string `yaml:"output_retention"`
+	// Templates are the approved WhatsApp message templates the agent may send through the
+	// whatsapp connector. The agent sends utility templates only: a listed template of another
+	// category, such as marketing, is accepted here and refused when the agent tries to send it.
+	// Templates need Connection, the line's own connection. The router refuses them on any other
+	// connector. Nil sends no templates key. It is a pointer so that ConnectorSettings stays
+	// comparable with ==.
+	Templates *[]TemplateSettings `yaml:"templates"`
+}
+
+// TemplateSettings is one approved WhatsApp message template, by the name it has in WhatsApp
+// Manager and the language code of its translation, such as en_US.
+type TemplateSettings struct {
+	Name     string `yaml:"name"`
+	Language string `yaml:"language"`
 }
 
 // connectorKeys are the keys a connector entry may hold: the yaml tags of ConnectorSettings.
@@ -369,6 +383,12 @@ func (c *ConnectorSettings) UnmarshalYAML(node *yaml.Node) error {
 	}
 	if c.Connection != nil && *c.Connection == "" {
 		return fmt.Errorf("line %d: connector %q: connection must be a connection id or label", keyLine(node, "connection"), c.Name)
+	}
+	// The router sends a template only through the line's own connection, so it refuses
+	// templates on an entry with none.
+	if c.Templates != nil && len(*c.Templates) > 0 && c.Connection == nil {
+		return fmt.Errorf("line %d: connector %q: templates need the WhatsApp line's connection: add connection: "+
+			"with its id or label", keyLine(node, "templates"), c.Name)
 	}
 	if c.Loading != "" && !slices.Contains(toolLoadings, c.Loading) {
 		return fmt.Errorf("line %d: connector %q: loading is %s, not %q", keyLine(node, "loading"), c.Name,

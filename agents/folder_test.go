@@ -836,6 +836,24 @@ func TestAnEmptyConnectionIsRefused(t *testing.T) {
 	}
 }
 
+// TestTemplatesWithoutAConnectionAreRefused catches agent.yaml templates sent on a session
+// binding, which the router refuses at sync; an empty list names no template and still loads.
+func TestTemplatesWithoutAConnectionAreRefused(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "concierge")
+	write(t, root, "agent.yaml", "name: concierge\nconnectors:\n  - name: whatsapp\n\n    templates:\n"+
+		"      - {name: appointment_reminder, language: en_US}\n")
+
+	_, err := Load(root)
+	if err == nil || !strings.Contains(err.Error(), `line 5: connector "whatsapp": templates need the WhatsApp line's connection`) {
+		t.Fatalf("templates without a connection loaded: %v", err)
+	}
+
+	write(t, root, "agent.yaml", "name: concierge\nconnectors:\n  - name: whatsapp\n    templates: []\n")
+	if _, err := Load(root); err != nil {
+		t.Fatalf("an empty templates list was refused: %v", err)
+	}
+}
+
 func TestAnEmptyConnectorToolListIsRefused(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "concierge")
 	write(t, root, "agent.yaml", "name: concierge\nconnectors:\n  - name: github\n    tools: []\n")
@@ -920,7 +938,8 @@ func TestAConnectorEntryRefusedAfterItReadsNamesItsLine(t *testing.T) {
 func TestAConnectorEntryWithKnownKeysAloneLoads(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "concierge")
 	write(t, root, "agent.yaml", "name: concierge\nconnectors:\n  - name: issues\n    connector: linear\n    tools: [list_*]\n"+
-		"    connection: work\n    required: true\n    sandbox: true\n    require_approval: [delete_*]\n")
+		"    connection: work\n    required: true\n    sandbox: true\n    require_approval: [delete_*]\n"+
+		"    templates:\n      - name: appointment_reminder\n        language: en_US\n")
 
 	folder, err := Load(root)
 	if err != nil {
@@ -928,8 +947,9 @@ func TestAConnectorEntryWithKnownKeysAloneLoads(t *testing.T) {
 	}
 
 	tools, connection, required, approval := []string{"list_*"}, "work", true, []string{"delete_*"}
+	templates := []TemplateSettings{{Name: "appointment_reminder", Language: "en_US"}}
 	want := ConnectorSettings{Name: "issues", Connector: "linear", Tools: &tools, Connection: &connection, Required: &required,
-		Sandbox: true, RequireApproval: &approval}
+		Sandbox: true, RequireApproval: &approval, Templates: &templates}
 	if got := folder.Settings.Connectors; len(got) != 1 || !reflect.DeepEqual(got[0], want) {
 		t.Errorf("the connectors read as %#v", got)
 	}

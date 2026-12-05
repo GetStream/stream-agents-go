@@ -4417,6 +4417,9 @@ type AgentConnectorBinding struct {
 	// Sandbox Whether code in the session's sandbox may call the connector's API with the binding's connection. The sandbox gets the env var the connector's sandbox block names, holding a placeholder that the sandbox's egress swaps for the credential only in a request to one of its hosts. Refused for a connector without a sandbox block, for a config that sets no sandbox, and for two sandbox bindings whose connectors name the same env var. Omitted is false.
 	Sandbox *bool `json:"sandbox,omitempty"`
 
+	// Templates The approved WhatsApp message templates the agent may send through this binding. The agent sends utility templates only: it cannot send a listed template of another category, such as marketing. Use it only on a binding of the whatsapp connector that names one connection, and only when that connection has a waba_id: the config is refused otherwise. Omitted, the agent sends no template.
+	Templates *[]WhatsAppTemplate `json:"templates,omitempty"`
+
 	// TimeoutMs How long one tool call may take, in milliseconds. Omitted, the session's default applies.
 	TimeoutMs *int64 `json:"timeout_ms,omitempty"`
 
@@ -5832,7 +5835,7 @@ type ConnectionRequest struct {
 	// ConnectorId A built-in, such as slack, or one of the app's own.
 	ConnectorId string `json:"connector_id"`
 
-	// Inputs Values for the connector's inputs, such as a region. One without a default is required, and each must match the connector's enum or pattern.
+	// Inputs Values for the connector's inputs, such as a region. An input without a default is required, unless the connector marks it optional. Each value must match the input's enum or pattern.
 	Inputs *map[string]string `json:"inputs,omitempty"`
 
 	// Label A name to tell connections apart by.
@@ -6176,12 +6179,15 @@ type ConnectorEventForward string
 
 // ConnectorInput defines model for ConnectorInput.
 type ConnectorInput struct {
-	// Default Used when the connection gives no value. An input without one is required.
+	// Default Used when the connection gives no value. An input without a default is required, unless optional is true.
 	Default *string `json:"default,omitempty"`
 
 	// Enum The values it may take. Absent when a pattern decides.
 	Enum *[]string `json:"enum,omitempty"`
 	Name string    `json:"name"`
+
+	// Optional If true, a connection can be created without this input. Such a connection has no value for it.
+	Optional *bool `json:"optional,omitempty"`
 
 	// Pattern A regular expression the whole value must match.
 	Pattern *string `json:"pattern,omitempty"`
@@ -12038,6 +12044,15 @@ type WhatsAppProfile struct {
 
 	// VerificationMethod sms or voice.
 	VerificationMethod *string `json:"verification_method,omitempty"`
+}
+
+// WhatsAppTemplate An approved WhatsApp message template, by its name and language.
+type WhatsAppTemplate struct {
+	// Language The language code of the template's approved translation, such as en_US.
+	Language string `json:"language"`
+
+	// Name The name of the template in WhatsApp Manager, such as appointment_reminder.
+	Name string `json:"name"`
 }
 
 // WindowSpend defines model for WindowSpend.
