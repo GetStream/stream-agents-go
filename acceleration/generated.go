@@ -6620,7 +6620,7 @@ type CreateSessionRequest struct {
 	// MaxToolRounds The reply to a tool result, counted since the user last spoke, that is offered no more tools and made to answer from what it has. Zero is the default of 8; a negative number never withdraws them, for a written conversation that chains many lookups. Server-side only: a device sending it is refused with a 403.
 	MaxToolRounds *int `json:"max_tool_rounds,omitempty"`
 
-	// Memory Who the session's memories are about. Without a user id nothing is recalled or stored, which is the case for a call with nobody identified on it.
+	// Memory The memory of a session: whether it is on, and whose memories the session keeps. If you do not send it, the session has no memory.
 	Memory *SessionMemory `json:"memory,omitempty"`
 
 	// MinConfidence How sure the transcriber must be before the agent answers rather than checks what was meant.
@@ -6679,10 +6679,10 @@ type CreateSessionRequest struct {
 	// Ui Whether the model is told its config's ui_instructions in this session. Left out or true, it is told them after the instructions; false leaves them out, for a client that shows no UI. It is no filter: instructions that teach UI themselves still do, and a UI block the model writes is still split off the reply. Reopening or forking the session keeps it. A device may send it, since it only chooses whether to use what the agent's owner wrote.
 	Ui *bool `json:"ui,omitempty"`
 
-	// UserId The name the agent joins the call as. It is not the owner of the session. The owner is the caller, from its auth. A backend opens a session for one of its end users with the query parameter user_id. Left out, it is the user the agent config names, or vision-agent. Server-side only: a device may send only vision-agent or its own user id, and is refused with a 403 for any other.
+	// UserId The user ID the agent joins the call as. It does not own the session: the caller does, from its auth. A backend opens a session for one of its end users with the query parameter user_id. Server-side only: a device that sends it gets a 403. If you leave it out, the agent config's user ID is used, or vision-agent when the config has none.
 	UserId *string `json:"user_id,omitempty"`
 
-	// UserName The name the agent joins the call and writes Chat messages under. Left out, it is the name the agent config gives, or Vision Agent. Server-side only: a device may send only Vision Agent, and is refused with a 403 for any other.
+	// UserName The name the agent joins the call with and writes Chat messages under. Server-side only: a device that sends it gets a 403. If you leave it out, the agent config's user name is used, or Vision Agent when the config has none.
 	UserName *string       `json:"user_name,omitempty"`
 	Video    *SessionVideo `json:"video,omitempty"`
 
@@ -9956,15 +9956,18 @@ type SessionFilter struct {
 	UserId *Equals `json:"user_id,omitempty"`
 }
 
-// SessionMemory Who the session's memories are about. Without a user id nothing is recalled or stored, which is the case for a call with nobody identified on it.
+// SessionMemory The memory of a session: whether it is on, and whose memories the session keeps. If you do not send it, the session has no memory.
 type SessionMemory struct {
 	// AppId Tells apart two deployments that share one memory account. A device may set it or leave it out. It only narrows what is recalled: it does not keep the user's other memories out of reach.
 	AppId *string `json:"app_id,omitempty"`
 
+	// Enabled If true, the session recalls and stores memories for one user: the user in a device's token, or the user_id a backend sends. If false, the session has no memory.
+	Enabled bool `json:"enabled"`
+
 	// Filter Your own labels, which narrow recall further. A filter never widens recall, because it is applied together with the user id. A device may set it or leave it out, so it does not keep a user's memories apart. To keep memories apart by group, such as workspaces, name a different user id for each group from your backend.
 	Filter *map[string]string `json:"filter,omitempty"`
 
-	// UserId Who the memories belong to. Empty means the customer. An end user's device may only name its own user id, and an anonymous caller none; a backend may name any of its users.
+	// UserId The ID of the user whose memories the session recalls and stores. A backend must send it when enabled is true. Server-side only: a device that sends it gets a 403.
 	UserId *string `json:"user_id,omitempty"`
 }
 

@@ -149,7 +149,8 @@ type Call struct {
 
 	// Tags are cost labels, carried onto every request the session makes.
 	Tags map[string]string
-	// Memory is who the session's memories are about and what narrows recall.
+	// Memory is who the session's memories are about and what narrows recall. Enabled must be true, because
+	// a SessionMemory with only UserId set is sent with enabled false, and then the session has no memory.
 	Memory *acceleration.SessionMemory
 
 	Video *acceleration.SessionVideo

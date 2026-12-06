@@ -1542,14 +1542,39 @@ func TestAMemoryFilterSaysWhoTheMemoriesAreAboutAndWhatNarrowsThem(t *testing.T)
 	if memory.UserId == nil || *memory.UserId != "123" {
 		t.Fatalf("the memories are about %+v", memory.UserId)
 	}
+	if !memory.Enabled {
+		t.Error("a filter naming a user does not turn memory on")
+	}
 	if memory.Filter == nil || (*memory.Filter)["tenant"] != "acme" {
 		t.Errorf("the filter is %+v", memory.Filter)
 	}
 	if _, leaked := (*memory.Filter)["user_id"]; leaked {
 		t.Error("who the memories are about is not also a label")
 	}
+	if memoryOf(map[string]string{"tenant": "acme"}).Enabled {
+		t.Error("a filter naming no user turns memory on")
+	}
 	if memoryOf(nil) != nil {
 		t.Error("without a filter nothing is recalled and nothing is sent")
+	}
+}
+
+func TestAMemoryFilterWithAnEmptyUserLeavesMemoryOff(t *testing.T) {
+	for name, filter := range map[string]map[string]string{
+		"no user":                   {"plan": "pro"},
+		"an empty user":             {"user_id": ""},
+		"an empty user and a label": {"user_id": "", "plan": "pro"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			memory := memoryOf(filter)
+
+			if memory.Enabled {
+				t.Error("memory is on with no user to remember for")
+			}
+			if memory.UserId != nil {
+				t.Errorf("the memories are about %q", *memory.UserId)
+			}
+		})
 	}
 }
 

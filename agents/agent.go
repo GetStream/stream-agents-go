@@ -374,8 +374,10 @@ func memoryOf(filter map[string]string) *acceleration.SessionMemory {
 	narrowing := map[string]string{}
 	for key, value := range filter {
 		if key == UserKey {
-			user := value
-			memory.UserId = &user
+			if value != "" {
+				user := value
+				memory.UserId, memory.Enabled = &user, true
+			}
 			continue
 		}
 		narrowing[key] = value
