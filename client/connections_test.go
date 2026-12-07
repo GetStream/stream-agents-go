@@ -3,6 +3,8 @@ package client
 import (
 	"cmp"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -26,10 +28,28 @@ import (
 // longer than it shows the cursor is followed.
 const standInConnectionsPage = 2
 
-// serveConnections answers the connection routes with the router's owner rule
-// (acceleration/internal/api/connections.go, ownerOf and mayReach): a user's connection is
-// created and reached only while acting for that user, named by X-Stream-User-Id; the app's by
-// any backend.
+// jwtUserID extracts the user_id claim from an Authorization: Bearer <jwt> header without
+// verifying the signature, so the test router can inspect both signed and noauth tokens.
+func jwtUserID(header http.Header) string {
+	raw := strings.TrimPrefix(header.Get(stream.AuthorizationHeader), "Bearer ")
+	parts := strings.Split(raw, ".")
+	if len(parts) != 3 {
+		return ""
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return ""
+	}
+	var claims map[string]any
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		return ""
+	}
+	u, _ := claims["user_id"].(string)
+	return u
+}
+
+// serveConnections answers the connection routes with the router's owner rule:
+// a user's connection is created and reached only while acting for that user (user_id claim in JWT).
 func (r *router) serveConnections(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/agents/connections", func(w http.ResponseWriter, request *http.Request) {
 		r.record(request)
@@ -42,8 +62,8 @@ func (r *router) serveConnections(mux *http.ServeMux) {
 		case owner["type"] == "app" && named:
 			refuseConnection(w, "an app-owned connection has no owner.user_id")
 			return
-		case owner["type"] == "user" && (userID == "" || userID != request.Header.Get(stream.UserHeader)):
-			refuseConnection(w, "owner.user_id must be the user this backend acts for, named by "+stream.UserHeader)
+		case owner["type"] == "user" && (userID == "" || userID != jwtUserID(request.Header)):
+			refuseConnection(w, "owner.user_id must match the JWT user_id claim")
 			return
 		case owner["type"] != "app" && owner["type"] != "user":
 			refuseConnection(w, "owner.type must be app or user")
@@ -72,7 +92,7 @@ func (r *router) serveConnections(mux *http.ServeMux) {
 		defer r.mu.Unlock()
 		query := request.URL.Query()
 		ownerType := cmp.Or(query.Get("owner_type"), "app")
-		acting := request.Header.Get(stream.UserHeader)
+		acting := jwtUserID(request.Header)
 		var matched []acceleration.Connection
 		for _, connection := range slices.Backward(r.connections) {
 			if string(connection.Owner.Type) != ownerType {
@@ -142,7 +162,7 @@ func (r *router) serveConnections(mux *http.ServeMux) {
 // reachable is the index of the connection a request names, if the request may reach it, and
 // -1 otherwise. The caller holds r.mu.
 func (r *router) reachable(request *http.Request) int {
-	acting := request.Header.Get(stream.UserHeader)
+	acting := jwtUserID(request.Header)
 	for at, connection := range r.connections {
 		if *connection.Id != request.PathValue("id") {
 			continue
@@ -155,14 +175,14 @@ func (r *router) reachable(request *http.Request) int {
 	return -1
 }
 
-// actingFor is the X-Stream-User-Id of every request to a path, whatever the query, in order.
+// actingFor is the JWT user_id claim of every request to a path, whatever the query, in order.
 func (r *router) actingFor(method, path string) []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var named []string
 	for at, line := range r.asked {
 		if before, _, _ := strings.Cut(line, "?"); before == method+" "+path {
-			named = append(named, r.heard[at].Get(stream.UserHeader))
+			named = append(named, jwtUserID(r.heard[at]))
 		}
 	}
 	return named
@@ -589,17 +609,15 @@ func TestADeviceNamingNoUserAndABackendSendWhatTheyAlwaysDid(t *testing.T) {
 	defer backend.mu.Unlock()
 	// The two device requests are the second and third the router heard.
 	for _, heard := range backend.heard[1:3] {
-		if heard.Get(stream.AuthorizationHeader) != "jean-token" || heard.Get(stream.AuthTypeHeader) != stream.AuthTypeJWT {
+		if heard.Get(stream.AuthorizationHeader) != "Bearer jean-token" {
 			t.Errorf("the device sent %v", heard)
 		}
-		if heard.Get(stream.UserHeader) != "" {
-			t.Errorf("the device named a user: %v", heard)
+		if heard.Get("X-Stream-User-Id") != "" {
+			t.Errorf("the device sent legacy X-Stream-User-Id: %v", heard)
 		}
 	}
 }
 
-// Catches the refusal reaching the customer id path, where SetUser holds a token the client does
-// not send and the router reads the user from X-Stream-User-Id: that call works today.
 func TestACustomerIDClientStillNamesAUser(t *testing.T) {
 	backend := newRouter(t)
 	page, err := backend.client(t).SetUser("jean", "jean-token")
@@ -617,8 +635,8 @@ func TestACustomerIDClientStillNamesAUser(t *testing.T) {
 	}
 	backend.mu.Lock()
 	defer backend.mu.Unlock()
-	if heard := backend.heard[0]; heard.Get(stream.CustomerHeader) != "acme" || heard.Get(stream.AuthorizationHeader) != "" {
-		t.Errorf("the customer id client sent %v", heard)
+	if heard := backend.heard[0]; heard.Get("X-Customer-Id") != "" || !strings.HasPrefix(heard.Get(stream.AuthorizationHeader), "Bearer ") {
+		t.Errorf("the noauth client sent %v", heard)
 	}
 }
 
@@ -630,8 +648,9 @@ func claimsHeard(t *testing.T, backend *router, secret string) []jwt.MapClaims {
 	defer backend.mu.Unlock()
 	var heard []jwt.MapClaims
 	for _, header := range backend.heard {
+		raw := strings.TrimPrefix(header.Get(stream.AuthorizationHeader), "Bearer ")
 		claims := jwt.MapClaims{}
-		if _, err := jwt.ParseWithClaims(header.Get(stream.AuthorizationHeader), claims,
+		if _, err := jwt.ParseWithClaims(raw, claims,
 			func(*jwt.Token) (any, error) { return []byte(secret), nil }); err != nil {
 			t.Fatal(err)
 		}
@@ -642,9 +661,6 @@ func claimsHeard(t *testing.T, backend *router, secret string) []jwt.MapClaims {
 	return heard
 }
 
-// Catches a backend built for one user that names another on a connections call and signs that
-// call a token of its own user, which the proxy refuses with 403: it holds the secret, so the call
-// is the app's acting for the named user, as Python's acting_for (_backend.py, user_id="") sends.
 func TestABackendBuiltForAUserActsForTheUserACallNames(t *testing.T) {
 	backend := newRouter(t)
 	app, err := New(stream.Backend{URL: backend.URL, APIKey: "key", APISecret: "secret", UserID: "ada"})
@@ -654,7 +670,7 @@ func TestABackendBuiltForAUserActsForTheUserACallNames(t *testing.T) {
 	connections := app.Connections()
 
 	created := connectFor(t, connections, "linear", "alice")
-	if _, err := connections.Authorize(t.Context(), *created.Id, AuthorizeOptions{UserID: "alice"}); err != nil {
+	if _, err := connections.Authorize(t.Context(), *created.Id, AuthorizeOptions{UserID: "alice", Email: "alice@example.com"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := connections.Get(t.Context(), *created.Id, ConnectionOptions{UserID: "alice"}); err != nil {
@@ -668,7 +684,7 @@ func TestABackendBuiltForAUserActsForTheUserACallNames(t *testing.T) {
 	}
 
 	for at, claims := range claimsHeard(t, backend, "secret") {
-		if !reflect.DeepEqual(claims, jwt.MapClaims{"server": true}) {
+		if !reflect.DeepEqual(claims, jwt.MapClaims{"kind": "server", "user_id": "alice"}) {
 			t.Errorf("request %d carried %v", at, claims)
 		}
 	}
@@ -678,14 +694,12 @@ func TestABackendBuiltForAUserActsForTheUserACallNames(t *testing.T) {
 		t.Fatalf("the router heard %v", backend.asked)
 	}
 	for at, heard := range backend.heard {
-		if heard.Get(stream.UserHeader) != "alice" || heard.Get(stream.AuthTypeHeader) != stream.AuthTypeJWT {
-			t.Errorf("request %d sent %v", at, heard)
+		if heard.Get("X-Stream-User-Id") != "" || heard.Get("Stream-Auth-Type") != "" {
+			t.Errorf("request %d sent legacy headers: %v", at, heard)
 		}
 	}
 }
 
-// Catches the app's token reaching a call that names no user from a backend built for one user:
-// that call sent its own user's token and no acting user before, and still does.
 func TestABackendBuiltForAUserNamingNoUserSendsWhatItAlwaysDid(t *testing.T) {
 	backend := newRouter(t)
 	app, err := New(stream.Backend{URL: backend.URL, APIKey: "key", APISecret: "secret", UserID: "ada"})
@@ -697,10 +711,7 @@ func TestABackendBuiltForAUserNamingNoUserSendsWhatItAlwaysDid(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if claims := claimsHeard(t, backend, "secret"); !reflect.DeepEqual(claims, []jwt.MapClaims{{"user_id": "ada"}}) {
+	if claims := claimsHeard(t, backend, "secret"); !reflect.DeepEqual(claims, []jwt.MapClaims{{"kind": "authenticated", "user_id": "ada"}}) {
 		t.Errorf("the list carried %v", claims)
-	}
-	if acting := backend.actingFor("GET", "/v1/agents/connections"); !slices.Equal(acting, []string{""}) {
-		t.Errorf("the list acted for %q", acting)
 	}
 }

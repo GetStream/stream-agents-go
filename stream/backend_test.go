@@ -1,6 +1,8 @@
 package stream
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -15,27 +17,15 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-// admit reads a request the way the authenticating proxy in front of a hosted router does:
-// the app is named by a header, the only scheme on offer is a JWT, and the token is signed
-// with that app's secret. It returns the user the token speaks for, which is empty for one
-// that speaks for the app itself.
-//
-// It is written out here rather than imported because the proxy lives in another repository
-// and this is the contract this SDK has to keep. A change there that this does not follow
-// should fail here rather than in production.
+// admit verifies an Authorization: Bearer <jwt> header and returns the user_id claim.
 func admit(t *testing.T, header http.Header, secret string) (string, error) {
 	t.Helper()
-	if header.Get(APIKeyHeader) == "" {
-		return "", errNoAPIKey
+	raw := strings.TrimPrefix(header.Get(AuthorizationHeader), "Bearer ")
+	if raw == "" || raw == header.Get(AuthorizationHeader) {
+		return "", errNoToken
 	}
-	if header.Get(AuthTypeHeader) != AuthTypeJWT {
-		return "", errAuthType
-	}
-	// The proxy strips base64 padding before parsing and pins HS256, because a token is
-	// allowed to name its own algorithm and "none" is one of the names.
-	token := strings.ReplaceAll(strings.TrimPrefix(header.Get(AuthorizationHeader), "Bearer "), "=", "")
 	claims := jwt.MapClaims{}
-	if _, err := jwt.ParseWithClaims(token, claims,
+	if _, err := jwt.ParseWithClaims(raw, claims,
 		func(*jwt.Token) (any, error) { return []byte(secret), nil },
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
 	); err != nil {
@@ -45,9 +35,41 @@ func admit(t *testing.T, header http.Header, secret string) (string, error) {
 	return user, nil
 }
 
+// parseUnsignedClaims decodes an unsigned noauth JWT (alg unset, empty signature).
+func parseUnsignedClaims(t *testing.T, header http.Header) jwt.MapClaims {
+	t.Helper()
+	raw := strings.TrimPrefix(header.Get(AuthorizationHeader), "Bearer ")
+	if raw == "" || raw == header.Get(AuthorizationHeader) {
+		t.Fatalf("missing Bearer token in %v", header)
+	}
+	parts := strings.Split(raw, ".")
+	if len(parts) != 3 || parts[2] != "" {
+		t.Fatalf("expected unsigned 3-part JWT, got %q", raw)
+	}
+	hdrBytes, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var hdr map[string]any
+	if err := json.Unmarshal(hdrBytes, &hdr); err != nil {
+		t.Fatal(err)
+	}
+	if _, hasAlg := hdr["alg"]; hasAlg {
+		t.Fatalf("noauth JWT header must leave alg unset, got %v", hdr)
+	}
+	payloadBytes, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims := jwt.MapClaims{}
+	if err := json.Unmarshal(payloadBytes, &claims); err != nil {
+		t.Fatal(err)
+	}
+	return claims
+}
+
 var (
-	errNoAPIKey = &admissionError{"api_key is required"}
-	errAuthType = &admissionError{"stream-auth-type missing or invalid"}
+	errNoToken = &admissionError{"Authorization Bearer token is required"}
 )
 
 type admissionError struct{ message string }
@@ -255,12 +277,16 @@ func TestACredentialLyingAroundDoesNotTurnAuthenticationOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := credentials.Get(CustomerHeader); got != "support-local" {
-		t.Errorf("the customer header is %q", got)
+	claims := parseUnsignedClaims(t, credentials)
+	if got, _ := claims["app_id"].(string); got != "support-local" {
+		t.Errorf("the noauth app_id claim is %q, want support-local", got)
 	}
-	for _, name := range []string{APIKeyHeader, AuthTypeHeader, AuthorizationHeader} {
+	if got, _ := claims["kind"].(string); got != "server" {
+		t.Errorf("the noauth kind claim is %q, want server", got)
+	}
+	for _, name := range []string{"X-Customer-Id", "X-Api-Key", "api_key", "Stream-Auth-Type", "X-Stream-User-Id"} {
 		if got := credentials.Get(name); got != "" {
-			t.Errorf("%s is set to %q against a router that was never asked to authenticate", name, got)
+			t.Errorf("legacy header %s is set to %q", name, got)
 		}
 	}
 }
@@ -293,16 +319,9 @@ func TestARequestForNoOneInParticularSpeaksForTheApp(t *testing.T) {
 		t.Errorf("the token names %q; a backend speaks for the app, which is what leaves the per-user limits out of it", user)
 	}
 
-	// The proxy reads the absence of a user; a router verifying the token itself reads
-	// Stream's own marking. Both have to agree that this is a backend, or the paths that
-	// configure an agent are refused.
-	claims := jwt.MapClaims{}
-	if _, err = jwt.ParseWithClaims(credentials.Get(AuthorizationHeader), claims,
-		func(*jwt.Token) (any, error) { return []byte("shh"), nil }); err != nil {
-		t.Fatal(err)
-	}
-	if server, _ := claims["server"].(bool); !server {
-		t.Errorf("the token is not marked server-side: %v", claims)
+	claims := claimsOf(t, credentials, "shh")
+	if kind, _ := claims["kind"].(string); kind != "server" {
+		t.Errorf("the token kind is %v, want server", claims["kind"])
 	}
 }
 
@@ -337,9 +356,9 @@ func TestATokenExpiresAndCarriesNoPaddingForTheProxyToStrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	token := credentials.Get(AuthorizationHeader)
+	token := strings.TrimPrefix(credentials.Get(AuthorizationHeader), "Bearer ")
 	if strings.Contains(token, "=") {
-		t.Errorf("the token carries padding, which the proxy strips before parsing: %q", token)
+		t.Errorf("the token carries padding: %q", token)
 	}
 
 	claims := jwt.MapClaims{}
@@ -356,38 +375,40 @@ func TestATokenExpiresAndCarriesNoPaddingForTheProxyToStrip(t *testing.T) {
 }
 
 func TestARouterThatTrustsTheCustomerHeaderIsToldNothingExtra(t *testing.T) {
-	// Nothing to authenticate with is the local case, and it has to keep working exactly
-	// as it did: the customer header alone.
 	credentials, err := Backend{CustomerID: "acme"}.Credentials()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := credentials.Get(CustomerHeader); got != "acme" {
-		t.Errorf("the customer header is %q", got)
+	claims := parseUnsignedClaims(t, credentials)
+	if claims["app_id"] != "acme" || claims["kind"] != "server" {
+		t.Errorf("unexpected noauth claims: %v", claims)
 	}
-	for _, name := range []string{APIKeyHeader, AuthTypeHeader, AuthorizationHeader} {
+	for _, name := range []string{"X-Customer-Id", "X-Api-Key", "api_key", "Stream-Auth-Type"} {
 		if got := credentials.Get(name); got != "" {
-			t.Errorf("%s is set to %q with nothing to authenticate with", name, got)
+			t.Errorf("legacy header %s is set to %q", name, got)
 		}
 	}
 }
 
 func TestASocketURLFollowsWhetherTheRouterIsEncrypted(t *testing.T) {
-	for url, want := range map[string]string{
+	for raw, want := range map[string]string{
 		"https://acceleration.example.com": "wss://acceleration.example.com/v1/agents/sessions/s1/events",
 		"http://localhost:8080":            "ws://localhost:8080/v1/agents/sessions/s1/events",
 	} {
-		backend := Backend{URL: url}
+		backend := Backend{URL: raw}
 		if got := backend.SocketURL("/v1/agents/sessions/s1/events"); got != want {
-			t.Errorf("%s became %s, want %s", url, got, want)
+			t.Errorf("%s became %s, want %s", raw, got, want)
 		}
+	}
+	if got := (Backend{URL: "https://acceleration.example.com", Authenticate: true, APIKey: "k1"}).SocketURL("/v1/dispatch"); got != "wss://acceleration.example.com/v1/dispatch?api_key=k1" {
+		t.Errorf("authenticated socket URL was %q", got)
 	}
 }
 
 func TestEveryRequestCarriesWhoIsBeingBilled(t *testing.T) {
-	seen := make(chan string, 1)
+	seen := make(chan http.Header, 1)
 	router := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seen <- r.Header.Get(CustomerHeader)
+		seen <- r.Header.Clone()
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`[]`))
@@ -402,8 +423,9 @@ func TestEveryRequestCarriesWhoIsBeingBilled(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := <-seen; got != "acme" {
-		t.Errorf("the router was told %q", got)
+	claims := parseUnsignedClaims(t, <-seen)
+	if claims["app_id"] != "acme" {
+		t.Errorf("the router was told %v", claims)
 	}
 }
 
@@ -412,9 +434,13 @@ func TestEveryRequestCarriesTheCredentialTheProxyAsksFor(t *testing.T) {
 	t.Setenv(APIKeyEnv, "")
 	t.Setenv(APISecretEnv, "")
 
-	seen := make(chan http.Header, 1)
+	type captured struct {
+		header http.Header
+		apiKey string
+	}
+	seen := make(chan captured, 1)
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seen <- r.Header.Clone()
+		seen <- captured{header: r.Header.Clone(), apiKey: r.URL.Query().Get(APIKeyParam)}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`[]`))
 	}))
@@ -428,18 +454,24 @@ func TestEveryRequestCarriesTheCredentialTheProxyAsksFor(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := admit(t, <-seen, "shh"); err != nil {
-		t.Fatalf("the proxy would refuse what the client sent: %v", err)
+	got := <-seen
+	if got.apiKey != "ntv9" {
+		t.Errorf("expected ?api_key=ntv9, got %q", got.apiKey)
+	}
+	if _, err := admit(t, got.header, "shh"); err != nil {
+		t.Fatalf("the router would refuse what the client sent: %v", err)
 	}
 }
 
 func TestASocketIsAuthenticatedOnTheHandshake(t *testing.T) {
-	// The router reads the identity once, when the upgrade happens, and then trusts the
-	// connection for its whole life, so the credential has to be on the handshake.
-	seen := make(chan http.Header, 1)
-	upgrader := websocket.Upgrader{}
+	type captured struct {
+		header http.Header
+		apiKey string
+	}
+	seen := make(chan captured, 1)
+	upgrader := websocket.Upgrader{Subprotocols: []string{WSProtocol}}
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seen <- r.Header.Clone()
+		seen <- captured{header: r.Header.Clone(), apiKey: r.URL.Query().Get(APIKeyParam)}
 		connection, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
 			return
@@ -460,9 +492,17 @@ func TestASocketIsAuthenticatedOnTheHandshake(t *testing.T) {
 	}
 	defer socket.Close()
 
-	user, err := admit(t, <-seen, "shh")
+	got := <-seen
+	if got.apiKey != "ntv9" {
+		t.Errorf("socket query api_key was %q, want ntv9", got.apiKey)
+	}
+	protoHeader := got.header.Get("Sec-WebSocket-Protocol")
+	if !strings.Contains(protoHeader, WSProtocol) || !strings.Contains(protoHeader, WSAuthProtocolPrefix) {
+		t.Errorf("expected Sec-WebSocket-Protocol with %s and %s, got %q", WSProtocol, WSAuthProtocolPrefix, protoHeader)
+	}
+	user, err := admit(t, got.header, "shh")
 	if err != nil {
-		t.Fatalf("the proxy would refuse the upgrade: %v", err)
+		t.Fatalf("the router would refuse the upgrade: %v", err)
 	}
 	if user != "alice" {
 		t.Errorf("the socket was opened for %q, want alice", user)
@@ -470,8 +510,6 @@ func TestASocketIsAuthenticatedOnTheHandshake(t *testing.T) {
 }
 
 func TestABackendWithACustomerIdStillAuthenticates(t *testing.T) {
-	// A backend that names who it bills and hands over its credential is going through the
-	// proxy, which refuses a request carrying a customer id alone.
 	t.Setenv(APIKeyEnv, "")
 	t.Setenv(APISecretEnv, "")
 
@@ -486,7 +524,7 @@ func TestABackendWithACustomerIdStillAuthenticates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if credentials.Get(APIKeyHeader) != "ntv9" || credentials.Get(AuthorizationHeader) == "" {
+	if credentials.Get(AuthorizationHeader) == "" {
 		t.Errorf("the credential was not sent: %v", credentials)
 	}
 }
@@ -521,8 +559,9 @@ func TestALocalRouterToldOnlyWhoToBillIsNotSentTheEnvironmentsCredential(t *test
 // claimsOf reads the claims of the token a request carries, verified with the secret.
 func claimsOf(t *testing.T, credentials http.Header, secret string) jwt.MapClaims {
 	t.Helper()
+	raw := strings.TrimPrefix(credentials.Get(AuthorizationHeader), "Bearer ")
 	claims := jwt.MapClaims{}
-	if _, err := jwt.ParseWithClaims(credentials.Get(AuthorizationHeader), claims,
+	if _, err := jwt.ParseWithClaims(raw, claims,
 		func(*jwt.Token) (any, error) { return []byte(secret), nil }); err != nil {
 		t.Fatal(err)
 	}
@@ -550,9 +589,6 @@ func TestATeamAndUsageCategoriesAreSignedIntoTheToken(t *testing.T) {
 		if len(categories) != 2 || categories[0] != "env:prod" || categories[1] != "project:onboarding" {
 			t.Errorf("the token for %q names the categories %v, want them sorted and each once", user, claims["usage_categories"])
 		}
-		if got := credentials.Get(UsageCategoriesHeader); got != "" {
-			t.Errorf("the proxy is sent %s: %q, which it deletes", UsageCategoriesHeader, got)
-		}
 	}
 }
 
@@ -569,7 +605,7 @@ func TestATokenWithNoTeamOrCategoriesNamesNeither(t *testing.T) {
 	}
 }
 
-func TestARouterWithNoProxyIsToldTheTeamAndCategoriesInAHeader(t *testing.T) {
+func TestANoAuthTokenCarriesTeamAndCategories(t *testing.T) {
 	resolved, err := Backend{
 		URL: "http://localhost:8080", CustomerID: "acme",
 		Team: "finance", UsageCategories: []string{"project:onboarding", "env:prod"},
@@ -581,16 +617,22 @@ func TestARouterWithNoProxyIsToldTheTeamAndCategoriesInAHeader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := credentials.Get(UsageCategoriesHeader); got != "env:prod,project:onboarding,team:finance" {
-		t.Errorf("%s is %q", UsageCategoriesHeader, got)
+	claims := parseUnsignedClaims(t, credentials)
+	if claims["team"] != "finance" {
+		t.Errorf("noauth team claim was %v", claims["team"])
+	}
+	categories, _ := claims["usage_categories"].([]any)
+	if len(categories) != 2 || categories[0] != "env:prod" || categories[1] != "project:onboarding" {
+		t.Errorf("noauth usage_categories was %v", claims["usage_categories"])
 	}
 
 	credentials, err = Backend{URL: "http://localhost:8080", CustomerID: "acme"}.Credentials()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := credentials[UsageCategoriesHeader]; ok {
-		t.Errorf("%s is sent with nothing to name", UsageCategoriesHeader)
+	claims = parseUnsignedClaims(t, credentials)
+	if _, ok := claims["usage_categories"]; ok {
+		t.Errorf("usage_categories is sent with nothing to name")
 	}
 }
 
@@ -673,34 +715,30 @@ func sentBy(t *testing.T, backend Backend) []string {
 	return sent
 }
 
-// Catches a change to what a client built with the deprecated ActingFor sends. The expected
-// requests were read off a client built the same way at the commit that deprecated the field,
-// with the X-Stream-Client that names the release since AI-3641.
-func TestABackendBuiltWithActingForSendsWhatItAlwaysDid(t *testing.T) {
+func TestABackendBuiltWithActingForSendsNewAuthWireFormat(t *testing.T) {
 	cases := []struct {
 		name    string
 		backend Backend
 		want    []string
 	}{
 		{
-			"a local router told whom to bill",
+			"a local noauth router",
 			Backend{CustomerID: "acme", ActingFor: "u"},
-			[]string{"GET /v1/agents/skills", "X-Customer-Id: acme", "X-Stream-Client: stream-agents-go-v" + Version, "X-Stream-User-Id: u"},
+			[]string{"GET /v1/agents/skills", "Authorization: <token>", "X-Stream-Client: stream-agents-go-v" + Version},
 		},
 		{
-			"a router behind the proxy",
+			"an authenticated router",
 			Backend{Authenticate: true, APIKey: "ntv9", APISecret: "shh", ActingFor: "u"},
 			[]string{
-				"GET /v1/agents/skills", "Api_key: ntv9", "Authorization: <token>", "Stream-Auth-Type: jwt",
-				"X-Stream-Client: stream-agents-go-v" + Version, "X-Stream-User-Id: u",
+				"GET /v1/agents/skills?api_key=ntv9", "Authorization: <token>",
+				"X-Stream-Client: stream-agents-go-v" + Version,
 			},
 		},
 		{
 			"a team and usage categories",
 			Backend{CustomerID: "acme", ActingFor: "u", Team: "finance", UsageCategories: []string{"project:x"}},
 			[]string{
-				"GET /v1/agents/skills", "X-Customer-Id: acme", "X-Stream-Client: stream-agents-go-v" + Version,
-				"X-Stream-Usage-Categories: project:x,team:finance", "X-Stream-User-Id: u",
+				"GET /v1/agents/skills", "Authorization: <token>", "X-Stream-Client: stream-agents-go-v" + Version,
 			},
 		},
 	}
@@ -713,8 +751,7 @@ func TestABackendBuiltWithActingForSendsWhatItAlwaysDid(t *testing.T) {
 	}
 }
 
-// Catches a user named through ActingFor that is signed into the token: the request is still the
-// server's, so the proxy must read a token naming nobody.
+// ActingFor signs kind: "server" with user_id set to the acting user.
 func TestActingForAUserKeepsTheServersToken(t *testing.T) {
 	credentials, err := Backend{Authenticate: true, APIKey: "ntv9", APISecret: "shh", ActingFor: "anya"}.Credentials()
 	if err != nil {
@@ -723,16 +760,13 @@ func TestActingForAUserKeepsTheServersToken(t *testing.T) {
 
 	user, err := admit(t, credentials, "shh")
 	if err != nil {
-		t.Fatalf("the proxy would refuse this: %v", err)
+		t.Fatalf("the router would refuse this: %v", err)
 	}
-	if user != "" {
-		t.Errorf("the token names %q, want nobody", user)
+	if user != "anya" {
+		t.Errorf("the token user_id was %q, want anya", user)
 	}
-	if server := claimsOf(t, credentials, "shh")["server"]; server != true {
-		t.Errorf("the token's server claim is %v, want true", server)
-	}
-	if got := credentials.Get(UserHeader); got != "anya" {
-		t.Errorf("%s was %q, want anya", UserHeader, got)
+	if kind := claimsOf(t, credentials, "shh")["kind"]; kind != "server" {
+		t.Errorf("the token kind is %v, want server", kind)
 	}
 }
 
@@ -796,5 +830,80 @@ func TestTheVersionIsAReleaseNumber(t *testing.T) {
 	// copied from the tag keeps its v: neither is what the release is called on the log.
 	if !regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`).MatchString(Version) {
 		t.Errorf("Version %q is not X.Y.Z", Version)
+	}
+}
+
+func TestATokenHandedInCannotActForAnotherUser(t *testing.T) {
+	backend := Backend{URL: DefaultURL, APIKey: "ntv9", Token: "minted.elsewhere", ActingFor: "anya"}
+	_, err := backend.Resolve()
+	if err == nil || !strings.Contains(err.Error(), "cannot act for another user") {
+		t.Errorf("a token handed in beside ActingFor resolved with %v, want it refused", err)
+	}
+	backend.ActingFor = ""
+	if _, err := backend.Resolve(); err != nil {
+		t.Errorf("a token handed in alone is refused: %v", err)
+	}
+}
+
+// noauthPayload is the header and claims of the unsigned token a noauth backend sends, with the
+// signature that must be empty.
+func noauthPayload(t *testing.T, backend Backend) (header string, claims map[string]any) {
+	t.Helper()
+	credentials, err := backend.Credentials()
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := strings.Split(strings.TrimPrefix(credentials.Get(AuthorizationHeader), "Bearer "), ".")
+	if len(parts) != 3 || parts[2] != "" {
+		t.Fatalf("a noauth token is three parts with an empty signature, got %q", parts)
+	}
+	decoded := func(part string) []byte {
+		raw, err := base64.RawURLEncoding.DecodeString(part)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	if err := json.Unmarshal(decoded(parts[1]), &claims); err != nil {
+		t.Fatal(err)
+	}
+	return string(decoded(parts[0])), claims
+}
+
+func TestANoauthTokenHasNoAlgAndNamesTheAppAndOrganization(t *testing.T) {
+	header, claims := noauthPayload(t, Backend{CustomerID: "acme", OrganizationID: "org-1"})
+
+	if header != `{"typ":"JWT"}` {
+		t.Errorf("the header is %s, want one with no alg", header)
+	}
+	if claims["app_id"] != "acme" || claims["organization_id"] != "org-1" || claims["kind"] != "server" {
+		t.Errorf("the claims are %v", claims)
+	}
+}
+
+func TestTheAppAndOrganizationOfANoauthTokenComeFromTheEnvironment(t *testing.T) {
+	t.Setenv(AppEnv, "acme")
+	t.Setenv(OrganizationEnv, "org-9")
+	resolved, err := Backend{URL: "http://localhost:8080"}.Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, claims := noauthPayload(t, resolved)
+
+	if claims["app_id"] != "acme" || claims["organization_id"] != "org-9" {
+		t.Errorf("the claims are %v", claims)
+	}
+}
+
+func TestABackendBuiltForAUserIsThatUserAndActingForOneIsAServer(t *testing.T) {
+	_, built := noauthPayload(t, Backend{CustomerID: "acme", UserID: "jean"})
+	_, acting := noauthPayload(t, Backend{CustomerID: "acme", UserID: "jean", ActingFor: "anya"})
+
+	if built["kind"] != "authenticated" || built["user_id"] != "jean" {
+		t.Errorf("a backend built for a user sent %v", built)
+	}
+	if acting["kind"] != "server" || acting["user_id"] != "anya" {
+		t.Errorf("a backend acting for a user sent %v", acting)
 	}
 }

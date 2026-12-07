@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/gorilla/websocket"
@@ -84,6 +85,13 @@ func NewSocket(url string, headers http.Header, client *http.Client, logger *slo
 		dialer.Jar = client.Jar
 		if client.Timeout > 0 {
 			dialer.HandshakeTimeout = client.Timeout
+		}
+	}
+	if headers != nil {
+		if authHeader := strings.TrimSpace(headers.Get(AuthorizationHeader)); authHeader != "" {
+			if tok, ok := strings.CutPrefix(authHeader, "Bearer "); ok && strings.TrimSpace(tok) != "" {
+				dialer.Subprotocols = []string{WSProtocol, WSAuthProtocolPrefix + strings.TrimSpace(tok)}
+			}
 		}
 	}
 	if logger == nil {

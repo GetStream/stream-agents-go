@@ -3,6 +3,7 @@ package agents
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -20,6 +21,24 @@ import (
 	"github.com/GetStream/Vision-Agents/sdks/go/client"
 	"github.com/GetStream/Vision-Agents/sdks/go/stream"
 )
+
+func jwtUserFromAuth(header http.Header) string {
+	raw := strings.TrimPrefix(header.Get(stream.AuthorizationHeader), "Bearer ")
+	parts := strings.Split(raw, ".")
+	if len(parts) != 3 {
+		return ""
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return ""
+	}
+	var claims map[string]any
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		return ""
+	}
+	u, _ := claims["user_id"].(string)
+	return u
+}
 
 // worked is a stand-in for the whole router a worker talks to: the dispatch socket work
 // arrives on, the endpoint that opens a session, and the socket that session is held over.
@@ -85,7 +104,7 @@ func newWorked(t *testing.T, hand func(*websocket.Conn)) *worked {
 		}
 		held := router.created[r.PathValue("id")]
 		if !held && request.RequestId != nil {
-			router.answered = append(router.answered, r.Header.Get(stream.UserHeader)+": "+*request.RequestId)
+			router.answered = append(router.answered, jwtUserFromAuth(r.Header)+": "+*request.RequestId)
 		}
 		router.mu.Unlock()
 		// The answer arrives on the session's socket after the question is taken, as it does

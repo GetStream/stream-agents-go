@@ -717,8 +717,7 @@ Work counts under a team, and so against its limits, three ways. Whichever comes
 and a session is counted under one team at most:
 
 1. The team signed into the token: the end user's, or the one a client built with
-   `stream.Backend{Team: "finance"}` signs for itself, which a router with no proxy in front
-   of it is sent in `X-Stream-Usage-Categories` instead. A session cannot be moved off it, so
+   `stream.Backend{Team: "finance"}` signs for itself. A session cannot be moved off it, so
    a `Team` naming another is refused with a 400.
 2. `client.SessionOptions{Team: "finance"}`, from a backend. A device sending a team is
    refused with a 403.
@@ -752,8 +751,8 @@ mine, err := connections.List(ctx, client.ConnectionFilter{UserID: "alice"})
 err = connections.Delete(ctx, *connection.Id, client.ConnectionOptions{UserID: "alice"})
 ```
 
-Each call takes the user, and the SDK sends it as the owner and as `X-Stream-User-Id`, so the
-two never differ. Another user's connection is not found, the same as one that does not exist.
+Each call takes the user, and the SDK sends it as the owner and signs it into the token as the
+user the call acts for, so the two never differ. Another user's connection is not found, the same as one that does not exist.
 An app's connection is reached by every call of a backend, one naming a user included, but
 `List` with a `UserID` lists only that user's. Leave the user empty for the app's own
 connection, which any of its agents may be bound to.

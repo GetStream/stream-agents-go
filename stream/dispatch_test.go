@@ -23,6 +23,7 @@ type pool struct {
 
 	mu       sync.Mutex
 	query    string
+	path     string
 	received []Frame
 	arrived  chan Frame
 
@@ -37,6 +38,7 @@ func newPool(t *testing.T, hand func(*websocket.Conn)) *pool {
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		router.mu.Lock()
 		router.query = r.URL.RawQuery
+		router.path = r.URL.Path
 		router.mu.Unlock()
 
 		connection, err := (&websocket.Upgrader{}).Upgrade(w, r, nil)
@@ -450,6 +452,9 @@ func TestTheWorkerTellsTheRouterWhatItCanHoldAndWhatItAnswers(t *testing.T) {
 	defer router.mu.Unlock()
 	if router.query != "active=0&capacity=9&handles=message" {
 		t.Errorf("the worker waited with %q", router.query)
+	}
+	if router.path != "/v1/dispatch" {
+		t.Errorf("the worker connected to %q, want /v1/dispatch", router.path)
 	}
 }
 

@@ -34,8 +34,7 @@ func (s *regionSuite) SetupTest() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/settings/app", func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != s.host ||
-			r.Header.Get(stream.APIKeyHeader) != "test-key" ||
-			r.Header.Get(stream.AuthTypeHeader) != stream.AuthTypeJWT ||
+			r.URL.Query().Get(stream.APIKeyParam) != "test-key" ||
 			r.Header.Get(stream.AuthorizationHeader) == "" {
 			http.Error(w, "expected an authenticated regional request", http.StatusUnauthorized)
 			return
