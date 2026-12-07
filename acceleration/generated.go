@@ -4501,11 +4501,14 @@ type AgentMode string
 
 // AgentResponse defines model for AgentResponse.
 type AgentResponse struct {
-	Branch     *ResponseBranch `json:"branch,omitempty"`
-	CreatedAt  time.Time       `json:"created_at"`
-	Error      *string         `json:"error,omitempty"`
-	FinishedAt *time.Time      `json:"finished_at,omitempty"`
-	Id         string          `json:"id"`
+	Branch    *ResponseBranch `json:"branch,omitempty"`
+	CreatedAt time.Time       `json:"created_at"`
+	Error     *string         `json:"error,omitempty"`
+
+	// ErrorCode The code of the error. A caller can use it to select an action. It is a code of the error envelope, for example model_failed or insufficient_credits. The field is absent when error is absent. An older turn can have error and no error_code.
+	ErrorCode  *string    `json:"error_code,omitempty"`
+	FinishedAt *time.Time `json:"finished_at,omitempty"`
+	Id         string     `json:"id"`
 
 	// ParentResponseId The response this one was answered after, absent for a session's first.
 	ParentResponseId *string    `json:"parent_response_id,omitempty"`
@@ -7505,7 +7508,10 @@ type IndexedKnowledgeDocument struct {
 	CreatedAt   time.Time `json:"created_at"`
 
 	// Error Why the uploaded file could not be read, why the passages of posted text could not all be written, that the document's removal did not finish, or that a read of a removed document of its source may have written over its passages, written for whoever sent it. Set while a read that failed is tried again or the file's passages are written again because another write or a removal met them, and once it has failed for good.
-	Error     *string `json:"error,omitempty"`
+	Error *string `json:"error,omitempty"`
+
+	// ErrorCode The code of the error. A caller can use it to select an action. It is a code of the error envelope, for example document_unreadable, document_too_large, insufficient_credits or unavailable. unavailable means that the router could not read the document. The router reads it again. The field is absent when error is absent. An older document can have error and no error_code.
+	ErrorCode *string `json:"error_code,omitempty"`
 	Id        string  `json:"id"`
 	Namespace string  `json:"namespace"`
 
@@ -7623,7 +7629,10 @@ type KnowledgeUrl struct {
 
 	// Error Why the last read failed. Empty otherwise.
 	Error *string `json:"error,omitempty"`
-	Id    string  `json:"id"`
+
+	// ErrorCode The code of the error. A caller can use it to select an action. It is a code of the error envelope, for example document_unreadable, insufficient_credits, invalid_request or unavailable. invalid_request means that the router cannot reach the URL of the page. unavailable means that the router could not read the page. The router tries again. After the last try, the router reads the page again at the next refresh. When refresh_hours is 0, it does not read the page again. The field is absent when error is absent. An older page can have error and no error_code.
+	ErrorCode *string `json:"error_code,omitempty"`
+	Id        string  `json:"id"`
 
 	// LastIndexedAt When it was last read successfully. Absent means never, which is what separates a page that has never worked from one that worked and has since broken.
 	LastIndexedAt *time.Time `json:"last_indexed_at,omitempty"`
@@ -10191,10 +10200,13 @@ type SimulationCase struct {
 	CallId *string `json:"call_id,omitempty"`
 
 	// Ended Why the conversation stopped.
-	Ended      *SimulationCaseEnded `json:"ended,omitempty"`
-	Error      *string              `json:"error,omitempty"`
-	FinishedAt *time.Time           `json:"finished_at,omitempty"`
-	Id         string               `json:"id"`
+	Ended *SimulationCaseEnded `json:"ended,omitempty"`
+	Error *string              `json:"error,omitempty"`
+
+	// ErrorCode The code of the error. A caller can use it to select an action. It is a code of the error envelope, for example model_failed, not_configured or insufficient_credits. The field is absent when error is absent. An older conversation can have error and no error_code.
+	ErrorCode  *string    `json:"error_code,omitempty"`
+	FinishedAt *time.Time `json:"finished_at,omitempty"`
+	Id         string     `json:"id"`
 
 	// Passed The judge's ruling. Absent when it never got as far as ruling, which is not the same as having ruled against.
 	Passed *bool `json:"passed,omitempty"`
@@ -10317,17 +10329,20 @@ type SimulationRun struct {
 	ConfigId *string `json:"config_id,omitempty"`
 
 	// Conversations The conversations this run had. Present when one run is asked for, and left out of a list so that reading the log does not mean reading every transcript.
-	Conversations *[]SimulationCase  `json:"conversations,omitempty"`
-	Error         *string            `json:"error,omitempty"`
-	Failed        int                `json:"failed"`
-	FinishedAt    *time.Time         `json:"finished_at,omitempty"`
-	Id            string             `json:"id"`
-	JudgeTarget   *string            `json:"judge_target,omitempty"`
-	Mode          *SimulationRunMode `json:"mode,omitempty"`
-	Passed        int                `json:"passed"`
-	Scenario      *string            `json:"scenario,omitempty"`
-	SimulationId  string             `json:"simulation_id"`
-	StartedAt     time.Time          `json:"started_at"`
+	Conversations *[]SimulationCase `json:"conversations,omitempty"`
+	Error         *string           `json:"error,omitempty"`
+
+	// ErrorCode The code of the error. A caller can use it to select an action. It is a code of the error envelope, for example internal_error or unavailable. unavailable means that the router stopped while it ran the simulation. Start the run again. The field is absent when error is absent. An older run can have error and no error_code.
+	ErrorCode    *string            `json:"error_code,omitempty"`
+	Failed       int                `json:"failed"`
+	FinishedAt   *time.Time         `json:"finished_at,omitempty"`
+	Id           string             `json:"id"`
+	JudgeTarget  *string            `json:"judge_target,omitempty"`
+	Mode         *SimulationRunMode `json:"mode,omitempty"`
+	Passed       int                `json:"passed"`
+	Scenario     *string            `json:"scenario,omitempty"`
+	SimulationId string             `json:"simulation_id"`
+	StartedAt    time.Time          `json:"started_at"`
 
 	// State A run passed only if every one of its conversations did. A conversation that never got as far as a ruling leaves the run errored rather than failed.
 	State SimulationRunState `json:"state"`
@@ -10425,6 +10440,9 @@ type Speech struct {
 	CompletedAt *time.Time `json:"completed_at,omitempty"`
 	CreatedAt   time.Time  `json:"created_at"`
 	Error       *string    `json:"error,omitempty"`
+
+	// ErrorCode The code of the error. A caller can use it to select an action. It is a code of the error envelope, for example invalid_request, model_failed or insufficient_credits. invalid_request means that the request has an error. The caller can correct the request. The field is absent when error is absent. An older job can have error and no error_code.
+	ErrorCode *string `json:"error_code,omitempty"`
 
 	// Format What the audio is encoded as, which is what was asked for.
 	//
@@ -11319,7 +11337,10 @@ type Transcription struct {
 
 	// Error Why the job failed, if it did.
 	Error *string `json:"error,omitempty"`
-	Id    string  `json:"id"`
+
+	// ErrorCode The code of the error. A caller can use it to select an action. It is a code of the error envelope, for example invalid_request, model_failed or insufficient_credits. invalid_request means that the request has an error. The caller can correct the request. The field is absent when error is absent. An older job can have error and no error_code.
+	ErrorCode *string `json:"error_code,omitempty"`
+	Id        string  `json:"id"`
 
 	// Language What was spoken, whether it was asked for or detected.
 	Language *string `json:"language,omitempty"`
@@ -11941,6 +11962,9 @@ type Voice struct {
 type VoiceBinding struct {
 	// Error Why the provider would not take the recordings, when it would not.
 	Error *string `json:"error,omitempty"`
+
+	// ErrorCode The code of the error. A caller can use it to select an action. It is a code of the error envelope, for example model_failed or insufficient_credits. The field is absent when error is absent. An older binding can have error and no error_code.
+	ErrorCode *string `json:"error_code,omitempty"`
 
 	// ExternalId What this provider calls the voice.
 	ExternalId *string           `json:"external_id,omitempty"`

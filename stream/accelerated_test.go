@@ -962,6 +962,26 @@ func TestWhatTheBackendDidArrivesAsEvents(t *testing.T) {
 	}
 }
 
+// A caller uses the code to find a refusal for money.
+func TestAnErrorEventSaysItsErrorCode(t *testing.T) {
+	backend := newRouter(t, func(t *testing.T, connection *websocket.Conn) {
+		_ = connection.WriteJSON(map[string]any{"type": "error", "context": "llm", "error": "no credit left",
+			"code": "insufficient_credits", "error_type": "payment_required"})
+		hold(t, connection)
+	})
+
+	pipeline := Accelerated(Config{Backend: Backend{URL: backend.URL, CustomerID: "acme"}})
+	if _, err := pipeline.Join(t.Context(), Call{Voice: true}); err != nil {
+		t.Fatal(err)
+	}
+	defer pipeline.Leave(context.Background())
+
+	failed := next(t, pipeline.Events())
+	if failed.Kind != "error" || failed.ErrorCode != "insufficient_credits" || failed.Error != "no credit left" {
+		t.Errorf("the error event is %+v", failed)
+	}
+}
+
 func TestSayingSomethingSendsItDownTheSocket(t *testing.T) {
 	sent := make(chan map[string]any, 4)
 	backend := newRouter(t, func(t *testing.T, connection *websocket.Conn) {

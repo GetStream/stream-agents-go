@@ -27,7 +27,13 @@ type routed struct {
 	searched []acceleration.SearchJSONRequestBody
 	// failing makes a job fail, which is the other half of what a job does.
 	failing bool
+	// refusing makes every socket send an error frame for each message it receives.
+	refusing bool
 }
+
+// moneyRefusal is the error frame that a refusing router sends.
+var moneyRefusal = Frame{"type": "error", "error": "no credit left", "code": "insufficient_credits",
+	"error_type": "payment_required", "doc_url": "https://getstream.io/agents/docs/api/errors/#insufficient_credits"}
 
 func newRouted(t *testing.T) *routed {
 	t.Helper()
@@ -46,6 +52,13 @@ func newRouted(t *testing.T) *routed {
 			var frame Frame
 			if err := connection.ReadJSON(&frame); err != nil {
 				return
+			}
+			backend.mu.Lock()
+			refusing := backend.refusing
+			backend.mu.Unlock()
+			if refusing {
+				_ = connection.WriteJSON(moneyRefusal)
+				continue
 			}
 			switch frame.Type() {
 			case "start":
@@ -266,6 +279,58 @@ func TestAModelAnswersAsItIsWritten(t *testing.T) {
 	}
 	if written != "it " {
 		t.Errorf("the deltas arrived as %q", written)
+	}
+}
+
+// A caller uses the code to find a refusal for money.
+func TestATranscriptThatFailedSaysItsErrorCode(t *testing.T) {
+	backend := newRouted(t)
+	backend.refusing = true
+
+	transcriber, err := routerFor(backend).STT().Realtime(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer transcriber.Close()
+
+	if heard := <-transcriber.Transcripts(); heard.ErrorCode != "insufficient_credits" || heard.Error != "no credit left" {
+		t.Errorf("the refusal arrived as %+v", heard)
+	}
+}
+
+func TestAVoiceThatFailedSaysItsErrorCode(t *testing.T) {
+	backend := newRouted(t)
+	backend.refusing = true
+
+	voice, err := routerFor(backend).TTS().Realtime(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer voice.Close()
+
+	if err := voice.Speak("hello there"); err != nil {
+		t.Fatal(err)
+	}
+	if spoken := <-voice.Audio(); spoken.ErrorCode != "insufficient_credits" {
+		t.Errorf("the refusal arrived as %+v", spoken)
+	}
+}
+
+func TestAnAnswerThatFailedSaysItsErrorCode(t *testing.T) {
+	backend := newRouted(t)
+	backend.refusing = true
+
+	model, err := routerFor(backend).LLM().Realtime(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer model.Close()
+
+	if err := model.Ask(Question{Messages: []Said{{Role: "user", Content: "how long?"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if answer := <-model.Answers(); answer.ErrorCode != "insufficient_credits" {
+		t.Errorf("the refusal arrived as %+v", answer)
 	}
 }
 
