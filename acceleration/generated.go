@@ -8254,6 +8254,9 @@ type ModelTokens struct {
 	InputParts  InputParts `json:"input_parts"`
 	InputTokens int64      `json:"input_tokens"`
 
+	// Label The name to show in place of provider and model, for a model that the router selects for its own checks: guardrails, the prompt injection screen and turn-taking. Absent for a model that the agent uses.
+	Label *string `json:"label,omitempty"`
+
 	// Modality What the model does: llm for a language model, sts for speech-to-speech, and so on.
 	Modality     string `json:"modality"`
 	Model        string `json:"model"`
