@@ -7305,13 +7305,16 @@ type GuardrailCheck struct {
 	// Kind How the turn was checked: the guardrail.md's type.
 	Kind GuardrailCheckKind `json:"kind"`
 
+	// Label The name of the check, for a decision_model check, in place of its model. Absent for an llm or webhook check.
+	Label *string `json:"label,omitempty"`
+
 	// LatencyMs How long the check took, from asking to the verdict or the failure.
 	LatencyMs float64 `json:"latency_ms"`
 
 	// Mode When the check ran: parallel, beside the model, or blocking, before the model was asked.
 	Mode GuardrailCheckMode `json:"mode"`
 
-	// Model The provider and model that answered, as provider/model. Absent for a webhook, and for a check that failed.
+	// Model The provider and model that answered, as provider/model. Absent for a webhook, for a decision_model check, which has label instead, and for a check that failed.
 	Model *string `json:"model,omitempty"`
 
 	// Probability The probability the model put on the turn going against the policy. Absent for a webhook, which answers yes or no, and for a check that failed.
@@ -10589,10 +10592,13 @@ type StatsBucket struct {
 	ImagesTotal int64 `json:"images_total"`
 
 	// InputTokensTotal Prompt tokens read, cached ones included. Zero outside llm.
-	InputTokensTotal int64    `json:"input_tokens_total"`
-	LatencyP50Ms     *float64 `json:"latency_p50_ms,omitempty"`
-	LatencyP95Ms     *float64 `json:"latency_p95_ms,omitempty"`
-	Model            string   `json:"model"`
+	InputTokensTotal int64 `json:"input_tokens_total"`
+
+	// Label The name to show in place of provider and model, for a model that the router selects for its own checks: guardrails, the prompt injection screen and turn-taking. Absent for a model that the agent uses.
+	Label        *string  `json:"label,omitempty"`
+	LatencyP50Ms *float64 `json:"latency_p50_ms,omitempty"`
+	LatencyP95Ms *float64 `json:"latency_p95_ms,omitempty"`
+	Model        string   `json:"model"`
 
 	// OutputTokensTotal Generated tokens, reasoning included. Zero outside llm.
 	OutputTokensTotal int64  `json:"output_tokens_total"`
@@ -11699,6 +11705,9 @@ type UsageEvent struct {
 
 	// ErrorCode Why it failed, when it did. key_refused is the vendor refusing the key the app keeps for it (BYOK).
 	ErrorCode *string `json:"error_code,omitempty"`
+
+	// Label The name to show in place of provider and model, for a model that the router selects for its own checks: guardrails, the prompt injection screen and turn-taking. Absent for a model that the agent uses.
+	Label *string `json:"label,omitempty"`
 
 	// Meter The kind of work: a modality such as llm, stt, tts, sts, search, image, detection, decision_model, memory, knowledge or phone, or runtime or sandbox. More may be added.
 	Meter string `json:"meter"`
