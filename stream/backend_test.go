@@ -3,6 +3,7 @@ package stream
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -237,8 +238,44 @@ func TestABackendNobodyIsBilledForIsRefused(t *testing.T) {
 	t.Setenv(APIKeyEnv, "")
 	t.Setenv(APISecretEnv, "")
 
-	if _, err := (Backend{}).Resolve(); err != ErrNoCredential {
-		t.Errorf("resolved with %v, want a refusal naming the missing credential", err)
+	_, err := (Backend{}).Resolve()
+	if !errors.Is(err, ErrNoCredential) {
+		t.Fatalf("resolved with %v, want a refusal naming the missing credential", err)
+	}
+	want := "stream: STREAM_API_KEY is not set: set Backend.APIKey or the STREAM_API_KEY environment variable, " +
+		"or STREAM_ACCELERATION_APP_ID for a local noauth router"
+	if err.Error() != want {
+		t.Errorf("refused with %q, want %q", err, want)
+	}
+}
+
+func TestTheHostedRouterWithoutAKeyNamesTheVariable(t *testing.T) {
+	t.Setenv(URLEnv, "")
+	t.Setenv(RegionEnv, "")
+	t.Setenv(AppEnv, "")
+	t.Setenv(CustomerEnv, "")
+	t.Setenv(APIKeyEnv, "")
+	t.Setenv(APISecretEnv, "")
+
+	// An app id is no way into the hosted router, so the refusal does not offer one.
+	_, err := (Backend{}).Resolve()
+	want := "stream: STREAM_API_KEY is not set: set Backend.APIKey or the STREAM_API_KEY environment variable"
+	if !errors.Is(err, ErrNoCredential) || err.Error() != want {
+		t.Errorf("resolved with %v, want %q", err, want)
+	}
+}
+
+func TestAKeyWithoutASecretNamesTheSecret(t *testing.T) {
+	t.Setenv(URLEnv, "")
+	t.Setenv(RegionEnv, "")
+	t.Setenv(APIKeyEnv, "ntv9")
+	t.Setenv(APISecretEnv, "")
+
+	_, err := (Backend{}).Resolve()
+	want := "stream: STREAM_API_SECRET is not set: set Backend.APISecret or the STREAM_API_SECRET environment " +
+		"variable, or Backend.Token"
+	if !errors.Is(err, ErrNoCredential) || err.Error() != want {
+		t.Errorf("resolved with %v, want %q", err, want)
 	}
 }
 
@@ -299,8 +336,10 @@ func TestAskingToAuthenticateWithNothingToAuthenticateWithIsRefused(t *testing.T
 
 	// Falling back to the customer header would send a request the proxy refuses, and
 	// report it as whatever the proxy says rather than as the missing credential it is.
-	if _, err := (Backend{Authenticate: true}).Resolve(); err != ErrNoCredential {
-		t.Errorf("resolved with %v, want a refusal naming the missing credential", err)
+	_, err := (Backend{Authenticate: true}).Resolve()
+	want := "stream: STREAM_API_KEY is not set: set Backend.APIKey or the STREAM_API_KEY environment variable"
+	if !errors.Is(err, ErrNoCredential) || err.Error() != want {
+		t.Errorf("resolved with %v, want %q", err, want)
 	}
 }
 

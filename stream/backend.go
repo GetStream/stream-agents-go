@@ -107,8 +107,16 @@ func hosted(raw string) bool {
 	return ok && region.MatchString(name)
 }
 
-var ErrNoCredential = errors.New("stream: set " + APIKeyEnv + " and " + APISecretEnv +
-	", or " + AppEnv + " for a local noauth router")
+// ErrNoCredential is what Resolve refuses a backend with when the router wants a credential
+// and half of it is missing. The error returned names that half; match it with errors.Is.
+var ErrNoCredential = errors.New("stream: " + APIKeyEnv + " or " + APISecretEnv + " is not set")
+
+// noCredential is ErrNoCredential with the message that names what is missing.
+type noCredential struct{ message string }
+
+func (e *noCredential) Error() string { return e.message }
+
+func (e *noCredential) Is(target error) bool { return target == ErrNoCredential }
 
 // Backend is where the acceleration router is, and who is calling it.
 type Backend struct {
@@ -209,6 +217,7 @@ func (b Backend) Resolve() (Backend, error) {
 		b.OrganizationID = os.Getenv(OrganizationEnv)
 	}
 
+	asked := b.Authenticate
 	passed := b.APIKey != "" && (b.APISecret != "" || b.Token != "")
 	if b.AppID == "" || hosted(b.URL) || passed {
 		b.Authenticate = true
@@ -220,8 +229,18 @@ func (b Backend) Resolve() (Backend, error) {
 		if b.APISecret == "" {
 			b.APISecret = os.Getenv(APISecretEnv)
 		}
-		if b.APIKey == "" || (b.APISecret == "" && b.Token == "") {
-			return b, ErrNoCredential
+		if b.APIKey == "" {
+			message := "stream: " + APIKeyEnv + " is not set: set Backend.APIKey or the " + APIKeyEnv +
+				" environment variable"
+			// Only a local router nothing asked to authenticate takes an app id in its place.
+			if !asked && b.AppID == "" && !hosted(b.URL) {
+				message += ", or " + AppEnv + " for a local noauth router"
+			}
+			return b, &noCredential{message}
+		}
+		if b.APISecret == "" && b.Token == "" {
+			return b, &noCredential{"stream: " + APISecretEnv + " is not set: set Backend.APISecret or the " +
+				APISecretEnv + " environment variable, or Backend.Token"}
 		}
 		// Only a signed request sends the token; a noauth one mints its own and may name the user.
 		if b.Token != "" && b.ActingFor != "" {
