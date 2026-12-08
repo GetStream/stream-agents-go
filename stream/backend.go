@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -363,6 +364,32 @@ func checkedCategories(team string, categories []string) ([]string, error) {
 	return kept, nil
 }
 
+// defaultMaxIdleConnsPerHost is how many keep-alive connections the SDK's default transport
+// keeps open to one router host. net/http's DefaultTransport caps MaxIdleConnsPerHost at 2,
+// which closes connections and forces fresh TCP/TLS handshakes whenever more than two
+// requests to the router complete concurrently.
+const defaultMaxIdleConnsPerHost = 64
+
+var defaultTransport = sync.OnceValue(func() http.RoundTripper {
+	if base, ok := http.DefaultTransport.(*http.Transport); ok {
+		transport := base.Clone()
+		transport.MaxIdleConns = max(transport.MaxIdleConns, defaultMaxIdleConnsPerHost)
+		transport.MaxIdleConnsPerHost = defaultMaxIdleConnsPerHost
+		return transport
+	}
+	return http.DefaultTransport
+})
+
+var defaultHTTPClient = sync.OnceValue(func() *http.Client {
+	return &http.Client{Transport: DefaultTransport()}
+})
+
+// DefaultTransport returns the shared keep-alive transport the SDK uses when a Backend leaves
+// HTTPClient (or HTTPClient.Transport) nil.
+func DefaultTransport() http.RoundTripper {
+	return defaultTransport()
+}
+
 // Client is an HTTP client for the generated API, already carrying the credentials.
 func (b Backend) Client() (*acceleration.ClientWithResponses, error) {
 	resolved, err := b.Resolve()
@@ -370,9 +397,15 @@ func (b Backend) Client() (*acceleration.ClientWithResponses, error) {
 		return nil, err
 	}
 
-	doer := acceleration.HttpRequestDoer(&http.Client{})
+	doer := acceleration.HttpRequestDoer(defaultHTTPClient())
 	if resolved.HTTPClient != nil {
-		doer = resolved.HTTPClient
+		if resolved.HTTPClient.Transport == nil {
+			copied := *resolved.HTTPClient
+			copied.Transport = DefaultTransport()
+			doer = &copied
+		} else {
+			doer = resolved.HTTPClient
+		}
 	}
 	options := []acceleration.ClientOption{
 		acceleration.WithHTTPClient(readable{doer: doer}),

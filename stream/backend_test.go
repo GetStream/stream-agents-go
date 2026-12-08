@@ -946,3 +946,38 @@ func TestABackendBuiltForAUserIsThatUserAndActingForOneIsAServer(t *testing.T) {
 		t.Errorf("a backend acting for a user sent %v", acting)
 	}
 }
+
+func TestDefaultTransportRaisesMaxIdleConnsPerHostAndReusesConnections(t *testing.T) {
+	transport, ok := DefaultTransport().(*http.Transport)
+	if !ok {
+		t.Fatalf("DefaultTransport() is %T, want *http.Transport", DefaultTransport())
+	}
+	if transport == http.DefaultTransport {
+		t.Fatal("DefaultTransport() must clone http.DefaultTransport rather than mutating it")
+	}
+	if transport.MaxIdleConnsPerHost < defaultMaxIdleConnsPerHost {
+		t.Errorf("MaxIdleConnsPerHost = %d, want at least %d", transport.MaxIdleConnsPerHost, defaultMaxIdleConnsPerHost)
+	}
+
+	conns := map[string]struct{}{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conns[r.RemoteAddr] = struct{}{}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	defer server.Close()
+
+	// Separate Backend.Client() instances with nil HTTPClient share the keep-alive pool.
+	for range 4 {
+		c, err := (Backend{URL: server.URL, CustomerID: "acme"}).Client()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.ListAgentConfigsWithResponse(t.Context(), nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(conns) != 1 {
+		t.Errorf("expected 1 reused keep-alive connection across 4 sequential Backend.Client() calls, saw %d", len(conns))
+	}
+}

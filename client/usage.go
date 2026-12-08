@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strconv"
 	"sync"
+
+	"github.com/GetStream/Vision-Agents/sdks/go/stream"
 )
 
 // What the router answers a backend with about money: what the request cost, and what its
@@ -99,7 +101,7 @@ func (w *watcher) transport(base *http.Client) *http.Client {
 	}
 	next := wrapped.Transport
 	if next == nil {
-		next = http.DefaultTransport
+		next = stream.DefaultTransport()
 	}
 	wrapped.Transport = watched{next: next, watcher: w}
 	return wrapped
