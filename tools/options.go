@@ -64,8 +64,9 @@ var placeholder = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_]*)\}`)
 // function, on the call's own id and with Call.Approved set, and its Timeout starts then. A
 // speech-to-speech model asks in its own voice, and may say the question close to as written.
 //
-// It is asked on voice calls only. In writing, the question travels with the tool for the app
-// to show, as the session's approval, and the call is run as it comes.
+// It is asked on voice calls only. In writing, a tool hosted through dispatch runs without
+// asking. A tool that must never run unasked in a typed conversation is declared by the app on
+// the session, with an approval.
 func NeedsApproval(question string) Option {
 	return func(function *Function) error {
 		question = strings.TrimSpace(question)
