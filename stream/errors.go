@@ -142,6 +142,7 @@ func (e *RouterError) Unwrap() error { return e.cause }
 // refusedSocket is a WebSocket upgrade the router answered with a failure instead. The
 // dialler has already read the body, so this cannot block.
 func refusedSocket(response *http.Response, cause error) *RouterError {
+	defer func() { _ = response.Body.Close() }()
 	body, _ := io.ReadAll(response.Body)
 	refused := NewRouterError(response, body, "stream: the router refused the socket with "+response.Status,
 		"", cause.Error())
