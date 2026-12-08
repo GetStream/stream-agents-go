@@ -493,11 +493,13 @@ func (p *Pipeline) Watch(ctx context.Context, session *acceleration.Session) err
 }
 
 func (p *Pipeline) socketFor(backend Backend, credentials http.Header, id string, asked url.Values) *Socket {
-	address := backend.SocketURL("/v1/agents/sessions/" + id + "/events")
+	// The query goes in before SocketURL, which adds the api_key to it: appended after, it
+	// would be a second "?" inside the key, and a keyed router would refuse the socket.
+	path := "/v1/agents/sessions/" + id + "/events"
 	if len(asked) > 0 {
-		address += "?" + asked.Encode()
+		path += "?" + asked.Encode()
 	}
-	return NewSocket(address, credentials, backend.HTTPClient, p.logger)
+	return NewSocket(backend.SocketURL(path), credentials, backend.HTTPClient, p.logger)
 }
 
 // ready waits for a running Leave to finish, then returns the client to join with.
