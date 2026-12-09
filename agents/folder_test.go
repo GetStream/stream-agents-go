@@ -574,7 +574,7 @@ func TestADirectoryHashesTheWayThePythonSDKHashesIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// What vision_agents.plugins.stream.folder.load(root).hash() gives for the same files.
+	// What stream_agents.folder.load(root).hash() gives for the same files.
 	if hash := folder.Hash(); hash != "02a7b2c8428f31e3a2b93ca2f5a6ec70" {
 		t.Errorf("the directory hashes to %s", hash)
 	}
