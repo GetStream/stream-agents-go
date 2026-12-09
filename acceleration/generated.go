@@ -7653,6 +7653,17 @@ type KnowledgeDocument struct {
 // KnowledgeDocumentState Where the document has got to. Pending is an uploaded file waiting to be read or being read, or posted text whose passages are being written; text that stays pending was cut off and is fixed by posting it again. Failed is a file that could not be read, posted text whose write stopped part way, a document whose removal did not finish, or one whose passages a read of a removed document of its source may have written over, and error says why: the passages still stored can be looked up, and posting or uploading the document again or deleting it fixes it.
 type KnowledgeDocumentState string
 
+// KnowledgeFileDigest A file an agent directory holds in knowledge/ that is uploaded to be read, named by its source and the digest of its content.
+type KnowledgeFileDigest struct {
+	// Sha256 The hex SHA-256 of the file's content.
+	Sha256 string `json:"sha256"`
+
+	// Source The file's path under knowledge/, which the upload is keyed by.
+	//
+	// Example: manual.pdf
+	Source string `json:"source"`
+}
+
 // KnowledgePassage defines model for KnowledgePassage.
 type KnowledgePassage struct {
 	Id string `json:"id"`
@@ -10919,6 +10930,9 @@ type SyncAgentRequest struct {
 	Keyterms     *[]string            `json:"keyterms,omitempty"`
 	Knowledge    *[]KnowledgeDocument `json:"knowledge,omitempty"`
 
+	// KnowledgeFiles The files in the directory's knowledge/ that are read rather than sent as text, such as PDF and Word documents, each by its source and the SHA-256 of its content. Sent, they and knowledge are the whole of the knowledge base: a file of it that neither names, including one uploaded through the knowledge file API, is removed. The answer's knowledge_files_to_upload names the ones the knowledge base does not hold with that content, which the client uploads with POST /v1/agents/knowledge/files under the same source. Left out, the uploaded files of the knowledge base are left alone.
+	KnowledgeFiles *[]KnowledgeFileDigest `json:"knowledge_files,omitempty"`
+
 	// KnowledgeUrls The pages the directory's knowledge/urls.yaml declares, the whole of the pages its knowledge base is kept filled from: a page of that knowledge base not listed, including one subscribed to through the knowledge url API, is unsubscribed and its passages removed. Left out or empty, the pages stored stay as they are. They are subscribed to in the same knowledge base as the files, so one lookup covers both.
 	KnowledgeUrls *[]KnowledgeUrlDeclaration `json:"knowledge_urls,omitempty"`
 
@@ -11008,6 +11022,9 @@ type SyncAgentResult struct {
 	// Changes What the sync added, changed or removed, sorted by kind and then name. A first sync adds each part of the directory. Empty when unchanged is true.
 	Changes *[]SyncChange `json:"changes,omitempty"`
 	Config  AgentConfig   `json:"config"`
+
+	// KnowledgeFilesToUpload Sent when the sync declared knowledge_files: the sources of those the knowledge base does not hold with the declared content, to upload with POST /v1/agents/knowledge/files under the same source. Until they are uploaded the sync is not recorded as done, so the next one with the same hash is not answered unchanged.
+	KnowledgeFilesToUpload *[]string `json:"knowledge_files_to_upload,omitempty"`
 
 	// Unchanged True when the hash matched and nothing was written.
 	Unchanged bool `json:"unchanged"`
