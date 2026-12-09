@@ -1024,6 +1024,27 @@ func (e ConnectorOnInterrupt) Valid() bool {
 	}
 }
 
+// Defines values for ConnectorRateLimitScope.
+const (
+	ConnectorRateLimitScopeApp    ConnectorRateLimitScope = "app"
+	ConnectorRateLimitScopeTenant ConnectorRateLimitScope = "tenant"
+	ConnectorRateLimitScopeUser   ConnectorRateLimitScope = "user"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorRateLimitScope enum.
+func (e ConnectorRateLimitScope) Valid() bool {
+	switch e {
+	case ConnectorRateLimitScopeApp:
+		return true
+	case ConnectorRateLimitScopeTenant:
+		return true
+	case ConnectorRateLimitScopeUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConnectorSourceKind.
 const (
 	ConnectorSourceKindHTTP ConnectorSourceKind = "http"
@@ -5983,18 +6004,33 @@ type Connector struct {
 	// Id Unique among the built-ins and the app's own. A custom definition's starts with custom_, and a built-in's never does.
 	Id string `json:"id"`
 
+	// Identity The claims of the id_token that make the account id, in order. Shown only on a custom connector.
+	Identity *[]string `json:"identity,omitempty"`
+
 	// Inputs What a connection is created with, such as a region or a shop.
 	Inputs *[]ConnectorInput `json:"inputs"`
 	Name   string            `json:"name"`
 
+	// OwnerEmail If true, a user's first consent must sign in with the email you gave for that user. Shown only on a custom connector.
+	OwnerEmail *bool `json:"owner_email,omitempty"`
+
 	// ProviderApp The customer's own provider app a channel's events are verified with.
 	ProviderApp *ConnectorProviderAppFields `json:"provider_app,omitempty"`
+
+	// RateLimitPer Which connections pause together after the provider answers 429. app is every connection of the app, tenant every connection with the same first identity claim, and user every connection to the same account. Without identity, tenant and user pause only the connection that got the 429.
+	RateLimitPer *ConnectorRateLimitScope `json:"rate_limit_per,omitempty"`
 
 	// RedirectUri The redirect URI an OAuth client registered for this connector has to list: where every consent of this deployment sends the browser back to, ROUTER_PUBLIC_URL followed by /v1/agents/connectors/oauth/callback. Only on a connector that connects with oauth2_code, and absent when ROUTER_PUBLIC_URL is not set, since no consent can start then.
 	RedirectUri *string `json:"redirect_uri,omitempty"`
 
+	// RefreshTtlSeconds How long a refresh token lives, in seconds. Shown only on a custom connector.
+	RefreshTtlSeconds *int64 `json:"refresh_ttl_seconds,omitempty"`
+
 	// Revision The manifest's revision. A connection is created from the newest one and keeps reading it until it is reconnected.
 	Revision *int64 `json:"revision,omitempty"`
+
+	// RevokeOnDelete If true, deleting a connection revokes its grant at the provider. Shown only on a custom connector.
+	RevokeOnDelete *bool `json:"revoke_on_delete,omitempty"`
 
 	// Sandbox How code in an agent's sandbox reaches the provider's API with a connection's credential.
 	Sandbox *ConnectorSandbox `json:"sandbox,omitempty"`
@@ -6004,6 +6040,9 @@ type Connector struct {
 
 	// Scopes The scopes a consent asks for.
 	Scopes *[]string `json:"scopes"`
+
+	// Sensitive If true, the connector's tools read private data. Shown only on a custom connector.
+	Sensitive *bool `json:"sensitive,omitempty"`
 
 	// Setup What a person does at the provider before the first consent.
 	Setup *ConnectorSetup `json:"setup,omitempty"`
@@ -6315,6 +6354,9 @@ type ConnectorProviderAppRequest struct {
 	Name string `json:"name"`
 }
 
+// ConnectorRateLimitScope Which connections pause together after the provider answers 429. app is every connection of the app, tenant every connection with the same first identity claim, and user every connection to the same account. Without identity, tenant and user pause only the connection that got the 429.
+type ConnectorRateLimitScope string
+
 // ConnectorSandbox How code in an agent's sandbox reaches the provider's API with a connection's credential.
 type ConnectorSandbox struct {
 	// Env The env var code in the sandbox reads, such as GITHUB_TOKEN. Its value is a placeholder: the sandbox's egress puts the connection's credential in its place, only in a request header and only to one of hosts.
@@ -6339,10 +6381,16 @@ type ConnectorSetupStep struct {
 	Title       string `json:"title"`
 }
 
-// ConnectorSource One way a connector's tools are reached. Only its kind is shown.
+// ConnectorSource One way a connector's tools are reached: its kind, and on a custom connector which tools only read. Never a URL, a path or a credential.
 type ConnectorSource struct {
 	// Kind mcp is an MCP server that lists the tools, http an HTTP API whose tools the manifest lists.
 	Kind ConnectorSourceKind `json:"kind"`
+
+	// ReadOnly If true, the router treats every tool the source lists, now and later, as one that only reads. Shown only on a custom connector.
+	ReadOnly *bool `json:"read_only,omitempty"`
+
+	// ReadOnlyTools The tools of the source that only read, by name. Shown only on a custom connector.
+	ReadOnlyTools *[]string `json:"read_only_tools,omitempty"`
 }
 
 // ConnectorSourceKind mcp is an MCP server that lists the tools, http an HTTP API whose tools the manifest lists.
@@ -6823,14 +6871,38 @@ type CustomConnectorRequest struct {
 	Http *CustomHTTPAPI `json:"http,omitempty"`
 
 	// Id Starts with custom_, which no built-in does, so a custom definition never stands in for one. Creating an id that exists stores the next revision, unless the newest already says the same.
-	Id   string `json:"id"`
-	Name string `json:"name"`
+	Id string `json:"id"`
+
+	// Identity The claims of the id_token that make the account id, in order, such as sub. A reconnect that signs in to another account is refused. Needs oauth2_code in schemes and openid in scopes.
+	Identity *[]string `json:"identity,omitempty"`
+	Name     string    `json:"name"`
+
+	// OwnerEmail If true, a user's first consent must sign in with the email your backend gave for that user. Any other account is refused and nothing is stored. The check trusts the provider to verify emails: an id_token without email_verified is accepted. Needs oauth2_code in schemes and openid in scopes.
+	OwnerEmail *bool `json:"owner_email,omitempty"`
+
+	// RateLimitPer Which connections pause together after the provider answers 429. app is every connection of the app, tenant every connection with the same first identity claim, and user every connection to the same account. Without identity, tenant and user pause only the connection that got the 429.
+	RateLimitPer *ConnectorRateLimitScope `json:"rate_limit_per,omitempty"`
+
+	// ReadOnly If true, every tool of the MCP server only reads. Set it for a sensitive connector whose tools never write, so an agent config can grant them. The router trusts every tool the server lists, now and later, so set it only for a server you control. Only with endpoint. If you do not send it, the connector's tools may write.
+	ReadOnly *bool `json:"read_only,omitempty"`
+
+	// ReadOnlyTools The tools of the MCP server that only read, by name, for a server that also has tools that write. Only with endpoint, and not with read_only.
+	ReadOnlyTools *[]string `json:"read_only_tools,omitempty"`
+
+	// RefreshTtlSeconds How long a refresh token lives, in seconds, counted from each time the provider issues one. Needs oauth2_code in schemes. If you do not send it, a connection does not know when its refresh token expires.
+	RefreshTtlSeconds *int64 `json:"refresh_ttl_seconds,omitempty"`
+
+	// RevokeOnDelete If true, deleting a connection, its user, the app's OAuth client or the connector revokes the grant at the provider's revocation_endpoint (RFC 8414). Needs oauth2_code in schemes.
+	RevokeOnDelete *bool `json:"revoke_on_delete,omitempty"`
 
 	// Schemes How a connection may authenticate. Each must be a scheme this deployment has, except oauth2_client_credentials, which a custom connector cannot use: it needs a token endpoint a custom connector cannot set.
 	Schemes *[]string `json:"schemes"`
 
 	// Scopes The scopes a consent asks for, each an RFC 6749 scope token.
 	Scopes *[]string `json:"scopes,omitempty"`
+
+	// Sensitive If true, the connector's tools read private data. An agent config that binds it cannot also grant a tool that may send data out, unless a person approves each call of that tool. A config saved before you turn it on is kept, but opens no session while it breaks this rule. If you do not send it, the connector is not sensitive.
+	Sensitive *bool `json:"sensitive,omitempty"`
 
 	// SyncHash The fingerprint of the file this definition was synced from, which the connector then carries. Absent for a write that is no sync: the connector then carries none. Sending a definition the newest revision already says with another hash stores no new revision and records the hash on that one.
 	SyncHash *string `json:"sync_hash,omitempty"`
@@ -14691,7 +14763,7 @@ type ClientInterface interface {
 
 	// CreateConnectorWithBody Add a custom connector
 	//
-	// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision, which connections pick up when they reconnect; sending the same definition again changes nothing. A built-in cannot be changed this way.
+	// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision; sending the same definition again changes nothing. New sessions read sensitive, read_only and read_only_tools from the new revision at once, and so does the catalog for category and description. A connection reads the other fields when it reconnects. A built-in cannot be changed this way.
 	//
 	// Server-side only: it needs a server-side token, so it cannot be reached from an end user's device.
 	//
@@ -14702,7 +14774,7 @@ type ClientInterface interface {
 
 	// CreateConnector Add a custom connector
 	//
-	// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision, which connections pick up when they reconnect; sending the same definition again changes nothing. A built-in cannot be changed this way.
+	// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision; sending the same definition again changes nothing. New sessions read sensitive, read_only and read_only_tools from the new revision at once, and so does the catalog for category and description. A connection reads the other fields when it reconnects. A built-in cannot be changed this way.
 	//
 	// Server-side only: it needs a server-side token, so it cannot be reached from an end user's device.
 	//
@@ -14741,7 +14813,7 @@ type ClientInterface interface {
 
 	// DeleteConnector Delete a custom connector
 	//
-	// Deletes one of the app's own connectors, every revision of it, with the app's OAuth client for it. A built-in cannot be deleted and is not found. A connector a live connection was made from, or an agent config binds, is refused with a 409 naming them, unless force is set: then its connections are deleted as a forced connection delete deletes one, credentials dropped at once, and the bindings are left in place. The same id may be created again, from revision 1.
+	// Deletes one of the app's own connectors, every revision of it, with the app's OAuth client for it. A built-in cannot be deleted and is not found. A connector a live connection was made from, or an agent config binds, is refused with a 409 naming them, unless force is set: then its connections are deleted as a forced connection delete deletes one, credentials dropped at once, and the bindings are left in place. With revoke_on_delete, a forced delete first revokes each connection's grant at the provider. Every forced delete first reads which grants to revoke. If that read fails, it changes nothing and answers 500, even when no revision sets revoke_on_delete. If it cannot read every grant in time, it changes nothing and answers 503: try again. A connection whose tokens cannot be read blocks it with a 500: delete that connection first, then the connector. That delete revokes nothing, so the provider keeps the grant. If an agent config binds the connection, delete it with force=true. The same id may be created again, from revision 1.
 	//
 	// Server-side only: it needs a server-side token, so it cannot be reached from an end user's device.
 	//
@@ -18952,7 +19024,7 @@ func (c *Client) ListConnectors(ctx context.Context, params *ListConnectorsParam
 
 // CreateConnectorWithBody Add a custom connector
 //
-// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision, which connections pick up when they reconnect; sending the same definition again changes nothing. A built-in cannot be changed this way.
+// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision; sending the same definition again changes nothing. New sessions read sensitive, read_only and read_only_tools from the new revision at once, and so does the catalog for category and description. A connection reads the other fields when it reconnects. A built-in cannot be changed this way.
 //
 // Server-side only: it needs a server-side token, so it cannot be reached from an end user's device.
 //
@@ -18973,7 +19045,7 @@ func (c *Client) CreateConnectorWithBody(ctx context.Context, contentType string
 
 // CreateConnector Add a custom connector
 //
-// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision, which connections pick up when they reconnect; sending the same definition again changes nothing. A built-in cannot be changed this way.
+// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision; sending the same definition again changes nothing. New sessions read sensitive, read_only and read_only_tools from the new revision at once, and so does the catalog for category and description. A connection reads the other fields when it reconnects. A built-in cannot be changed this way.
 //
 // Server-side only: it needs a server-side token, so it cannot be reached from an end user's device.
 //
@@ -19062,7 +19134,7 @@ func (c *Client) HandOffConnectorLaunch(ctx context.Context, id string, reqEdito
 
 // DeleteConnector Delete a custom connector
 //
-// Deletes one of the app's own connectors, every revision of it, with the app's OAuth client for it. A built-in cannot be deleted and is not found. A connector a live connection was made from, or an agent config binds, is refused with a 409 naming them, unless force is set: then its connections are deleted as a forced connection delete deletes one, credentials dropped at once, and the bindings are left in place. The same id may be created again, from revision 1.
+// Deletes one of the app's own connectors, every revision of it, with the app's OAuth client for it. A built-in cannot be deleted and is not found. A connector a live connection was made from, or an agent config binds, is refused with a 409 naming them, unless force is set: then its connections are deleted as a forced connection delete deletes one, credentials dropped at once, and the bindings are left in place. With revoke_on_delete, a forced delete first revokes each connection's grant at the provider. Every forced delete first reads which grants to revoke. If that read fails, it changes nothing and answers 500, even when no revision sets revoke_on_delete. If it cannot read every grant in time, it changes nothing and answers 503: try again. A connection whose tokens cannot be read blocks it with a 500: delete that connection first, then the connector. That delete revokes nothing, so the provider keeps the grant. If an agent config binds the connection, delete it with force=true. The same id may be created again, from revision 1.
 //
 // Server-side only: it needs a server-side token, so it cannot be reached from an end user's device.
 //
@@ -38477,7 +38549,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateConnectorWithBodyWithResponse Add a custom connector
 	//
-	// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision, which connections pick up when they reconnect; sending the same definition again changes nothing. A built-in cannot be changed this way.
+	// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision; sending the same definition again changes nothing. New sessions read sensitive, read_only and read_only_tools from the new revision at once, and so does the catalog for category and description. A connection reads the other fields when it reconnects. A built-in cannot be changed this way.
 	//
 	// Server-side only: it needs a server-side token, so it cannot be reached from an end user's device.
 	//
@@ -38488,7 +38560,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateConnectorWithResponse Add a custom connector
 	//
-	// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision, which connections pick up when they reconnect; sending the same definition again changes nothing. A built-in cannot be changed this way.
+	// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision; sending the same definition again changes nothing. New sessions read sensitive, read_only and read_only_tools from the new revision at once, and so does the catalog for category and description. A connection reads the other fields when it reconnects. A built-in cannot be changed this way.
 	//
 	// Server-side only: it needs a server-side token, so it cannot be reached from an end user's device.
 	//
@@ -38535,7 +38607,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteConnectorWithResponse Delete a custom connector
 	//
-	// Deletes one of the app's own connectors, every revision of it, with the app's OAuth client for it. A built-in cannot be deleted and is not found. A connector a live connection was made from, or an agent config binds, is refused with a 409 naming them, unless force is set: then its connections are deleted as a forced connection delete deletes one, credentials dropped at once, and the bindings are left in place. The same id may be created again, from revision 1.
+	// Deletes one of the app's own connectors, every revision of it, with the app's OAuth client for it. A built-in cannot be deleted and is not found. A connector a live connection was made from, or an agent config binds, is refused with a 409 naming them, unless force is set: then its connections are deleted as a forced connection delete deletes one, credentials dropped at once, and the bindings are left in place. With revoke_on_delete, a forced delete first revokes each connection's grant at the provider. Every forced delete first reads which grants to revoke. If that read fails, it changes nothing and answers 500, even when no revision sets revoke_on_delete. If it cannot read every grant in time, it changes nothing and answers 503: try again. A connection whose tokens cannot be read blocks it with a 500: delete that connection first, then the connector. That delete revokes nothing, so the provider keeps the grant. If an agent config binds the connection, delete it with force=true. The same id may be created again, from revision 1.
 	//
 	// Server-side only: it needs a server-side token, so it cannot be reached from an end user's device.
 	//
@@ -70774,7 +70846,7 @@ func (c *ClientWithResponses) ListConnectorsWithResponse(ctx context.Context, pa
 
 // CreateConnectorWithBodyWithResponse Add a custom connector
 //
-// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision, which connections pick up when they reconnect; sending the same definition again changes nothing. A built-in cannot be changed this way.
+// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision; sending the same definition again changes nothing. New sessions read sensitive, read_only and read_only_tools from the new revision at once, and so does the catalog for category and description. A connection reads the other fields when it reconnects. A built-in cannot be changed this way.
 //
 // Server-side only: it needs a server-side token, so it cannot be reached from an end user's device.
 //
@@ -70791,7 +70863,7 @@ func (c *ClientWithResponses) CreateConnectorWithBodyWithResponse(ctx context.Co
 
 // CreateConnectorWithResponse Add a custom connector
 //
-// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision, which connections pick up when they reconnect; sending the same definition again changes nothing. A built-in cannot be changed this way.
+// Stores a custom MCP server, or an HTTP API and its tools, as one of the app's connectors. Sending an id the app already has stores its next revision; sending the same definition again changes nothing. New sessions read sensitive, read_only and read_only_tools from the new revision at once, and so does the catalog for category and description. A connection reads the other fields when it reconnects. A built-in cannot be changed this way.
 //
 // Server-side only: it needs a server-side token, so it cannot be reached from an end user's device.
 //
@@ -70868,7 +70940,7 @@ func (c *ClientWithResponses) HandOffConnectorLaunchWithResponse(ctx context.Con
 
 // DeleteConnectorWithResponse Delete a custom connector
 //
-// Deletes one of the app's own connectors, every revision of it, with the app's OAuth client for it. A built-in cannot be deleted and is not found. A connector a live connection was made from, or an agent config binds, is refused with a 409 naming them, unless force is set: then its connections are deleted as a forced connection delete deletes one, credentials dropped at once, and the bindings are left in place. The same id may be created again, from revision 1.
+// Deletes one of the app's own connectors, every revision of it, with the app's OAuth client for it. A built-in cannot be deleted and is not found. A connector a live connection was made from, or an agent config binds, is refused with a 409 naming them, unless force is set: then its connections are deleted as a forced connection delete deletes one, credentials dropped at once, and the bindings are left in place. With revoke_on_delete, a forced delete first revokes each connection's grant at the provider. Every forced delete first reads which grants to revoke. If that read fails, it changes nothing and answers 500, even when no revision sets revoke_on_delete. If it cannot read every grant in time, it changes nothing and answers 503: try again. A connection whose tokens cannot be read blocks it with a 500: delete that connection first, then the connector. That delete revokes nothing, so the provider keeps the grant. If an agent config binds the connection, delete it with force=true. The same id may be created again, from revision 1.
 //
 // Server-side only: it needs a server-side token, so it cannot be reached from an end user's device.
 //
