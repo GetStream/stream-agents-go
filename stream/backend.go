@@ -1,5 +1,9 @@
 // Package stream is the client half of the acceleration backend: a whole voice or text
 // pipeline that runs there rather than here, and the phone numbers it answers on.
+//
+// Types written acceleration.* in this package's signatures come from the generated package
+// github.com/GetStream/Vision-Agents/sdks/go/acceleration, which is part of this module.
+// Import that path to name or build them; there is no sdks/go/generated/... package.
 package stream
 
 import (

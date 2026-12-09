@@ -3,6 +3,10 @@
 // An agent here is configuration and function calling. The conversation itself — joining
 // the call, hearing the caller, answering and speaking — happens in the backend, and what
 // arrives here are the events saying so.
+//
+// Types written acceleration.* in this package's signatures come from the generated package
+// github.com/GetStream/Vision-Agents/sdks/go/acceleration, which is part of this module.
+// Import that path to name or build them; there is no sdks/go/generated/... package.
 package agents
 
 import (
