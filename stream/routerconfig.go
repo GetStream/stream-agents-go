@@ -13,7 +13,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/GetStream/agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/acceleration"
 )
 
 // routerFiles are the extensions a router config directory is read from.

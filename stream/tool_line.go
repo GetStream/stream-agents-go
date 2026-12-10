@@ -5,7 +5,7 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/GetStream/agents-go/tools"
+	"github.com/GetStream/stream-agents-go/tools"
 )
 
 // errNoSocket is why a running call could not reach its session: the socket it came on is

@@ -3,7 +3,7 @@ package stream
 import (
 	"context"
 	"encoding/json"
-	"github.com/GetStream/agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/acceleration"
 	"net/http"
 	"time"
 )

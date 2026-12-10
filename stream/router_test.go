@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GetStream/agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/acceleration"
 	"github.com/gorilla/websocket"
 )
 

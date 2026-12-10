@@ -1,4 +1,4 @@
-module github.com/GetStream/agents-go
+module github.com/GetStream/stream-agents-go
 
 go 1.24.0
 

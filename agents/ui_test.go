@@ -174,7 +174,7 @@ func (s *FolderUISuite) TestUnknownUIKeyAndDuplicateBlueprintReportLineNumbers()
 
 func (s *FolderUISuite) TestTheSharedFixtureCompilesToTheInstructionsJavaScriptAlsoWrites() {
 	// sdks/js/tests/ui-catalog.test.ts holds the JavaScript SDK to the same file.
-	fixture := filepath.Join("..", "..", "testdata", "ui")
+	fixture := filepath.Join("..", "testdata", "ui")
 	golden, err := os.ReadFile(filepath.Join(fixture, "concierge.instructions.txt"))
 	s.Require().NoError(err)
 
@@ -204,7 +204,7 @@ func (s *FolderUISuite) TestABareUIKeyAppendsNothing() {
 
 func (s *FolderUISuite) TestTheSharedA2UIFixtureCompilesToItsInstructions() {
 	// An SDK that compiles ui: in A2UI is held to the same file.
-	fixture := filepath.Join("..", "..", "testdata", "ui")
+	fixture := filepath.Join("..", "testdata", "ui")
 	golden, err := os.ReadFile(filepath.Join(fixture, "concierge-a2ui.instructions.txt"))
 	s.Require().NoError(err)
 
@@ -218,7 +218,7 @@ func (s *FolderUISuite) TestTheA2UICatalogIsTheOneTheSwiftRendererWritesForTheSa
 	// from its UIComponents.json and keep list, so this holds the catalog an agent is told
 	// about to the one the apps draw, and fails when a2ui/basic_catalog.json is older than the
 	// renderer that wrote it (regenerate both).
-	app := filepath.Join("..", "..", "..", "examples", "voice_agents", "swift_assistant")
+	app := filepath.Join("..", "testdata", "swift_assistant")
 	raw, err := os.ReadFile(filepath.Join(app, "a2ui", "prompt.json"))
 	s.Require().NoError(err)
 	var prompt struct {

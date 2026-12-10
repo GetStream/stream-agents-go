@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GetStream/agents-go/acceleration"
-	"github.com/GetStream/agents-go/stream"
-	"github.com/GetStream/agents-go/tools"
+	"github.com/GetStream/stream-agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/stream"
+	"github.com/GetStream/stream-agents-go/tools"
 )
 
 // backend is a stand-in for the acceleration router's configuration paths: enough of them

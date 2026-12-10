@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/GetStream/agents-go/acceleration"
-	"github.com/GetStream/agents-go/stream"
+	"github.com/GetStream/stream-agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/stream"
 )
 
 func TestARegenerateAsksTheRouterToReplaceTheResponseWithNoText(t *testing.T) {

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GetStream/agents-go/acceleration"
-	"github.com/GetStream/agents-go/stream"
+	"github.com/GetStream/stream-agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/stream"
 )
 
 // campaignRouter answers one campaign route with status and answer, and hands the test the

@@ -3,7 +3,7 @@ package acceleration_test
 import (
 	"testing"
 
-	"github.com/GetStream/agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/acceleration"
 )
 
 // TestAgentLogSourceKeepsItsConstantNames pins names callers already use. oapi-codegen

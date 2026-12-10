@@ -11,8 +11,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/GetStream/agents-go/acceleration"
-	"github.com/GetStream/agents-go/stream"
+	"github.com/GetStream/stream-agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/stream"
 )
 
 // PhoneLogSuite covers what an agent's log says about the numbers on a call it places.

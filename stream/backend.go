@@ -2,7 +2,7 @@
 // pipeline that runs there rather than here, and the phone numbers it answers on.
 //
 // Types written acceleration.* in this package's signatures come from the generated package
-// github.com/GetStream/agents-go/acceleration, which is part of this module.
+// github.com/GetStream/stream-agents-go/acceleration, which is part of this module.
 // Import that path to name or build them; there is no sdks/go/generated/... package.
 package stream
 
@@ -24,7 +24,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/GetStream/agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/acceleration"
 )
 
 const (

@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"log/slog"
 
-	"github.com/GetStream/agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/acceleration"
 )
 
 // STS is a whole conversation with one native audio model: the caller's audio in, the

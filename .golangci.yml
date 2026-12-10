@@ -1,0 +1,18 @@
+version: "2"
+
+# The "Lint" step in .github/workflows/ci.yml runs this. Turn a linter on only once the code is
+# clean of it, so the step stays a failure nobody learns to ignore.
+linters:
+  default: none
+  enable:
+    - unused
+    - unparam
+  exclusions:
+    rules:
+      # unparam's only finding kept is a parameter nothing reads, which gopls's unusedparams
+      # shows in an editor. "Always receives X" is often a value chosen for the next caller.
+      # unparam misses some of what gopls shows: a parameter of a function that returns a
+      # closure, and an unread parameter whose callers all pass the same value, which unparam
+      # reports only as "always receives".
+      - linters: [unparam]
+        text: "always receives|is always|is never used"

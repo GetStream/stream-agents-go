@@ -1,0 +1,100 @@
+name: Release (verify)
+
+# A Go module is released by its tag: pushing vX.Y.Z is the release, and the Go module proxy
+# fetches it the first time anybody asks for it. This checks the tagged copy, then asks for it
+# from an empty module outside this repository, as a consumer would. It publishes nothing.
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing tag to verify again, such as v0.9.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  GOTOOLCHAIN: local
+
+jobs:
+  check:
+    runs-on: { group: github-public-amd64 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          # The whole history, to see that the tag is on main.
+          fetch-depth: 0
+
+      - name: The tag names a version on main
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "$TAG is not vX.Y.Z"
+            exit 1
+          fi
+          git merge-base --is-ancestor HEAD origin/main || { echo "$TAG is not on main"; exit 1; }
+          grep -q "Version = \"${TAG#v}\"" stream/backend.go || { echo "stream.Version is not ${TAG#v}"; exit 1; }
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: The tagged copy is tidy, vets and passes
+        env:
+          GOFLAGS: ''
+        run: |
+          go mod tidy -diff
+          go mod verify
+          go vet ./...
+          go test -race ./...
+
+  consumer:
+    needs: check
+    runs-on: { group: github-public-amd64 }
+    env:
+      GOFLAGS: -mod=mod
+      GOPROXY: https://proxy.golang.org
+      GOSUMDB: sum.golang.org
+      GOPRIVATE: ''
+      GONOSUMDB: ''
+      GONOPROXY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          path: source
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: source/go.mod
+          cache: false
+
+      - name: Install the tagged version through the proxy and build the quickstart with it
+        run: |
+          consumer="$RUNNER_TEMP/consumer"
+          mkdir -p "$consumer"
+          cd "$consumer"
+          go mod init example.com/consumer
+          cp "$GITHUB_WORKSPACE/source/examples/quickstart/main.go" .
+          # The proxy fetches a new tag on the first request and can take a moment to answer
+          # for it, so retry briefly until it serves the tag.
+          for attempt in $(seq 1 20); do
+            if go get "github.com/GetStream/stream-agents-go@$TAG"; then
+              break
+            fi
+            if [ "$attempt" = 20 ]; then
+              echo "proxy.golang.org never served $TAG"
+              exit 1
+            fi
+            sleep 15
+          done
+          go build ./...
+          go list -m github.com/GetStream/stream-agents-go

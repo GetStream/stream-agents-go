@@ -1,0 +1,20 @@
+# Credentials for the end-to-end suite
+.env
+.env.*
+
+# A local workspace that points the module at a router checkout
+/go.work
+/go.work.sum
+
+# Test binaries and coverage profiles
+*.test
+*.out
+
+# Editors and the OS
+.idea/
+.vscode/
+.DS_Store
+
+# Claude Code's local state; the skills are shared
+.claude/*
+!.claude/skills/

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GetStream/agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/acceleration"
 )
 
 // configured is a stand-in for the config half of the acceleration backend: list, create

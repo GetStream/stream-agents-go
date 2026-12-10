@@ -1,16 +1,13 @@
 # Stream Agents Go SDK
 
-The Go SDK for agents that run in Stream's [acceleration backend](https://github.com/GetStream/Agents/tree/main/acceleration).
-
-It is the Go counterpart of [plugins/stream](https://github.com/GetStream/Agents/tree/main/plugins/stream), not of
-[sdks/python](https://github.com/GetStream/Agents/tree/main/sdks/python). The backend already runs the whole pipeline: it joins the
-call, transcribes, answers and speaks. What this does is create the session, hold the events
-socket, run your functions and configure everything.
+The Go SDK for agents that run in Stream's backend. The backend runs the whole pipeline: it
+joins the call, transcribes, answers and speaks. This SDK creates the session, holds the events
+socket, runs your functions and configures everything.
 
 It needs Go 1.24 or newer.
 
 ```bash
-go get github.com/GetStream/agents-go@latest
+go get github.com/GetStream/stream-agents-go@latest
 ```
 
 ## Quickstart
@@ -37,8 +34,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/GetStream/agents-go/agents"
-	"github.com/GetStream/agents-go/tools"
+	"github.com/GetStream/stream-agents-go/agents"
+	"github.com/GetStream/stream-agents-go/tools"
 )
 
 type LookupOrder struct {
@@ -108,8 +105,8 @@ the app's key and secret (a local router reached by customer id has none to sign
 import (
 	"log"
 
-	"github.com/GetStream/agents-go/client"
-	"github.com/GetStream/agents-go/stream"
+	"github.com/GetStream/stream-agents-go/client"
+	"github.com/GetStream/stream-agents-go/stream"
 )
 
 api, err := client.New(stream.Backend{})
@@ -390,7 +387,7 @@ searched or forked afterwards, which is the point of it.
 of a different agent, with the parent left untouched and each writing its own transcript:
 
 ```go
-// acceleration is github.com/GetStream/agents-go/acceleration, in this module.
+// acceleration is github.com/GetStream/stream-agents-go/acceleration, in this module.
 // pointer is a helper of your own: func pointer[T any](v T) *T { return &v }
 harder, _ := session.Fork(ctx, client.ForkOptions{
     Title:           "Again, with reasoning",
@@ -812,22 +809,24 @@ connection, which any of its agents may be bound to.
 | `tools/`        | The function registry and the JSON Schema derived from an argument struct |
 | `acceleration/` | The generated client. Do not edit it                               |
 | `examples/`     | Runnable programs: `quickstart`, `text`, `voice`, `dispatch`, `caregiving` |
-| `api/`          | The oapi-codegen config that generates `acceleration/`             |
+| `api/`          | The router's OpenAPI spec and the oapi-codegen config that generates `acceleration/` |
+| `testdata/`     | Fixtures the tests read                                            |
 
 ## Versioning
 
-The Go SDK is developed in [`sdks/go`](https://github.com/GetStream/Agents/tree/main/sdks/go)
-on `GetStream/Agents`'s `main` branch and automatically mirrored to
-[`github.com/GetStream/agents-go`](https://github.com/GetStream/agents-go). Releases are tagged
-`sdks/go/vX.Y.Z` in the monorepo and published as `vX.Y.Z` on `GetStream/agents-go`, which `go get`
-reads directly. While the version is `0.x`, a minor version may change a signature; a patch only
-fixes. A version found broken after release is retracted in `go.mod` and followed by the next
-patch, never replaced.
+A release is a tag `vX.Y.Z` on this repository's `main` branch, which `go get` reads directly.
+While the version is `0.x`, a minor version may change a signature; a patch only fixes. A
+version found broken after release is retracted in `go.mod` and followed by the next patch,
+never replaced.
+
+Earlier versions were published as `github.com/GetStream/Vision-Agents/sdks/go`,
+`github.com/GetStream/Agents/sdks/go` and `github.com/GetStream/agents-go`. To move from one of
+them, change each import to `github.com/GetStream/stream-agents-go`.
 
 ## Generated types
 
 `acceleration/` is generated from the router's OpenAPI spec. Import it as
-`github.com/GetStream/agents-go/acceleration`; it ships in this module, so
+`github.com/GetStream/stream-agents-go/acceleration`; it ships in this module, so
 `go get` needs nothing more. Its types are this SDK's models:
 `Session`, `AgentConfig`, `SttOptions` and the rest appear in signatures, and you build and read
 them like any struct. Its operation methods (`CreateSessionWithResponse` and the rest) are not
@@ -840,11 +839,10 @@ wherever one exists.
 
 ## Regenerating the client
 
-`acceleration/generated.go` comes from
-[acceleration/api/openapi.yaml](https://github.com/GetStream/Agents/blob/main/acceleration/api/openapi.yaml), which is the same file
-the Go server and the Python client come from. It is committed, so installing this module
-needs no code generation. Generating it needs the spec beside it, so it runs in a checkout of
-`GetStream/Agents`:
+`acceleration/generated.go` comes from `api/openapi.yaml`, a copy of the router's
+[acceleration/api/openapi.yaml](https://github.com/GetStream/Agents/blob/main/acceleration/api/openapi.yaml).
+It is committed, so installing this module needs no code generation. To take a new spec, copy
+the router's file over `api/openapi.yaml`, then:
 
 ```bash
 go generate ./...
@@ -862,7 +860,7 @@ yet.
 ## Tests
 
 ```bash
-go test ./...
+go test -race ./...
 ```
 
 No mocks. The client and the socket are tested against an `httptest.Server` and a real
@@ -870,7 +868,7 @@ No mocks. The client and the socket are tested against an `httptest.Server` and 
 what they are given.
 
 `e2e_test.go` drives a running router instead of a stand-in for one, so it is behind a tag.
-Start Postgres, Redis and the router as
+Start Postgres, Redis and the router from a checkout of `GetStream/Agents`, as its
 [acceleration/README.md](https://github.com/GetStream/Agents/blob/main/acceleration/README.md) describes, then:
 
 ```bash
@@ -883,3 +881,7 @@ Anything the deployment cannot do is skipped rather than failed: a router with n
 provider is a valid router, and so is one with no telephony. `E2E_REQUIRED=1` fails every one of
 those skips instead, which is how a release is checked. Its models are real, so a run costs
 money; `e2e_test.go`'s package comment names the release's smoke set.
+
+## License
+
+Apache 2.0. See [LICENSE](LICENSE).

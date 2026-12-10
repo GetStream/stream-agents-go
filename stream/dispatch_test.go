@@ -13,7 +13,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/GetStream/agents-go/tools"
+	"github.com/GetStream/stream-agents-go/tools"
 )
 
 // pool is a stand-in for the router's dispatch socket: a real WebSocket a worker waits on,

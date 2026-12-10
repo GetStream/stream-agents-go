@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/GetStream/agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/acceleration"
 )
 
 // Users is what the router knows about the app's users.

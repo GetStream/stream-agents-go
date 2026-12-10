@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/GetStream/agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/acceleration"
 )
 
 // Routes lists the capability shortcuts a modality offers as a choice, default first, each with

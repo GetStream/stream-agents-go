@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/GetStream/agents-go/acceleration"
-	"github.com/GetStream/agents-go/internal/redact"
-	"github.com/GetStream/agents-go/stream"
+	"github.com/GetStream/stream-agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/internal/redact"
+	"github.com/GetStream/stream-agents-go/stream"
 )
 
 // NumberSearch narrows what the vendor is asked to offer.

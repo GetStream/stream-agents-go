@@ -17,9 +17,9 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/GetStream/agents-go/acceleration"
-	"github.com/GetStream/agents-go/client"
-	"github.com/GetStream/agents-go/stream"
+	"github.com/GetStream/stream-agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/client"
+	"github.com/GetStream/stream-agents-go/stream"
 )
 
 func jwtUserFromAuth(header http.Header) string {
