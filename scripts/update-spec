@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Takes the router spec of a GetStream/Agents tag (accelerate-vX.Y.Z) into api/openapi.yaml,
+# records the tag and its commit in .spec-version, and regenerates the client.
+set -euo pipefail
+
+if [ "$#" -ne 1 ]; then
+  echo "usage: scripts/update-spec <tag>" >&2
+  exit 2
+fi
+tag=$1
+repo=https://github.com/GetStream/Agents
+
+cd "$(dirname "$0")/.."
+
+# An annotated tag lists the tag object and, on its ^{} line, the commit it points to.
+refs=$(git ls-remote "$repo.git" "refs/tags/$tag" "refs/tags/$tag^{}")
+commit=$(awk '$2 ~ /\^\{\}$/ { print $1 }' <<<"$refs")
+if [ -z "$commit" ]; then
+  commit=$(awk '{ print $1 }' <<<"$refs")
+fi
+if [ -z "$commit" ]; then
+  echo "unknown tag: $tag" >&2
+  exit 1
+fi
+
+curl -fsSL -o api/openapi.yaml "https://raw.githubusercontent.com/GetStream/Agents/$commit/acceleration/api/openapi.yaml"
+printf 'tag %s\ncommit %s\n' "$tag" "$commit" >.spec-version
+go generate ./...
