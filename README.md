@@ -841,8 +841,15 @@ wherever one exists.
 
 `acceleration/generated.go` comes from `api/openapi.yaml`, a copy of the router's
 [acceleration/api/openapi.yaml](https://github.com/GetStream/Agents/blob/main/acceleration/api/openapi.yaml).
-It is committed, so installing this module needs no code generation. To take a new spec, copy
-the router's file over `api/openapi.yaml`, then:
+It is committed, so installing this module needs no code generation. To take the spec of a
+router release, run the script with its tag. The script writes `api/openapi.yaml` and
+`.spec-version` (the tag and its commit), and regenerates the client:
+
+```bash
+scripts/update-spec accelerate-vX.Y.Z
+```
+
+After a change to `api/oapi-codegen.yaml` alone, regenerate with:
 
 ```bash
 go generate ./...

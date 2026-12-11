@@ -21,8 +21,9 @@ go generate ./...   # after a new api/openapi.yaml
 ## The spec
 
 `api/openapi.yaml` is a copy of `acceleration/api/openapi.yaml` in GetStream/Agents. Never edit
-it by hand, and never edit `acceleration/generated.go`. Copy the router's file, regenerate, and
-commit both.
+it by hand, and never edit `acceleration/generated.go`. Run `scripts/update-spec <tag>` with a
+router tag (`accelerate-vX.Y.Z`). The script writes `api/openapi.yaml` and `.spec-version` (the
+tag and its commit), and regenerates the client. Commit all three files.
 
 ## Testing
 
