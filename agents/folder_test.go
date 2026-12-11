@@ -900,8 +900,8 @@ func TestTemplatesWithoutAConnectionAreRefused(t *testing.T) {
 	}
 }
 
-// connection: user is a user connection, which has no line of its own to send a template
-// through, so templates are refused on it as on an entry with no connection.
+// connection: user is a user connection. A user connection has no line of its own to send a
+// template through. The loader refuses templates on it, as on an entry with no connection.
 func TestTemplatesOnAUserConnectionAreRefused(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "concierge")
 	write(t, root, "agent.yaml", "name: concierge\nconnectors:\n  - name: whatsapp\n    connection: user\n    templates:\n"+

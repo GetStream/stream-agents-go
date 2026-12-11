@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Takes the router spec of a GetStream/Agents tag (accelerate-vX.Y.Z) into api/openapi.yaml,
-# records the tag and its commit in .spec-version, and regenerates the client.
+# Copies the router spec of a GetStream/Agents tag (accelerate-vX.Y.Z) to api/openapi.yaml.
+# Writes the tag and its commit to .spec-version. Regenerates the client.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -12,7 +12,7 @@ repo=https://github.com/GetStream/Agents
 
 cd "$(dirname "$0")/.."
 
-# An annotated tag lists the tag object and, on its ^{} line, the commit it points to.
+# For an annotated tag, git ls-remote also returns a ^{} line with the commit that the tag points to.
 refs=$(git ls-remote "$repo.git" "refs/tags/$tag" "refs/tags/$tag^{}")
 commit=$(awk '$2 ~ /\^\{\}$/ { print $1 }' <<<"$refs")
 if [ -z "$commit" ]; then

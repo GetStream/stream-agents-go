@@ -43,9 +43,9 @@ uses by hand on `stream/socket.go`, and `openSocketSession` has no Go client yet
 committed; CI regenerates it and fails on a diff.
 
 `api/openapi.yaml` is a copy of `acceleration/api/openapi.yaml` in GetStream/Agents. To take a
-new spec, run `scripts/update-spec <tag>` with a router tag (`accelerate-vX.Y.Z`): it writes
-`api/openapi.yaml` and `.spec-version` (the tag and its commit) and runs `go generate ./...`.
-Commit all three.
+new spec, run `scripts/update-spec <tag>` with a router tag (`accelerate-vX.Y.Z`). The script
+writes `api/openapi.yaml` and `.spec-version` (the tag and its commit), and runs
+`go generate ./...`. Commit all three files.
 
 Models public, operations not:
 

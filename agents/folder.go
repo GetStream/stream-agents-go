@@ -344,10 +344,11 @@ type ConnectorSettings struct {
 	// key was left out or null, means every tool. An empty list is refused: it would
 	// grant nothing.
 	Tools *[]string `yaml:"tools"`
-	// Connection is user for a user connection, where each user signs in with their own
-	// account, or the id or label of one of the app's connections to the connector, an app
-	// connection fixed to the one it names. Nil is a user connection too, sent as user is.
-	// An app connection labelled user is named by its id.
+	// Connection is user for a user connection. With a user connection, each user signs in with
+	// their own account. For an app connection, Connection is the id or label of one of the app's
+	// connections to the connector, and the binding always uses that connection. Nil is also a
+	// user connection, and the SDK sends it as user. To use an app connection with the label user,
+	// give its id.
 	Connection *string `yaml:"connection"`
 	// Required is whether a session needs this connector. Nil leaves it optional.
 	Required *bool `yaml:"required"`
@@ -373,8 +374,8 @@ type ConnectorSettings struct {
 	Templates *[]TemplateSettings `yaml:"templates"`
 }
 
-// userConnection is what connection says for a user connection, where each user signs in
-// with their own account.
+// userConnection is the value of connection for a user connection. With a user connection,
+// each user signs in with their own account.
 const userConnection = "user"
 
 // userConnection reports whether c is a user connection: connection: user, or no connection.
@@ -427,8 +428,9 @@ func (c *ConnectorSettings) UnmarshalYAML(node *yaml.Node) error {
 	if c.Connection != nil && *c.Connection == "" {
 		return fmt.Errorf("line %d: connector %q: connection must be user, or an app connection's id or label", keyLine(node, "connection"), c.Name)
 	}
-	// The router sends a template only through the line's own connection, so it refuses
-	// templates on an entry with none, a user connection.
+	// The router sends a template only through the connection of the line. An entry with a user
+	// connection, or with no connection, has no such connection, so this check refuses its
+	// templates.
 	if c.Templates != nil && len(*c.Templates) > 0 && c.userConnection() {
 		return fmt.Errorf("line %d: connector %q: templates need the WhatsApp line's connection: add connection: "+
 			"with its id or label", keyLine(node, "templates"), c.Name)

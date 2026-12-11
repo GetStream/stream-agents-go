@@ -2119,10 +2119,10 @@ func TestSyncOfAnEmptyConnectorListClearsThem(t *testing.T) {
 	}
 }
 
-// connection: user is a user connection: the sync sends the session binding an entry with no
-// connection key sends, lists no connection for it, and its hash is the directory's own. Only
-// the hash tells the two bodies apart, since it is taken over agent.yaml as written.
-func TestSyncSendsConnectionUserAsTheBindingNoConnectionSends(t *testing.T) {
+// connection: user is a user connection. The sync sends the same session binding as for an entry
+// with no connection key, and lists no connection for it. The two bodies differ only in the hash,
+// because the hash is computed over agent.yaml as written.
+func TestSyncSendsTheSameBindingForConnectionUserAndNoConnection(t *testing.T) {
 	sync := func(declaration string) (map[string]any, string, string) {
 		t.Helper()
 		root := filepath.Join(t.TempDir(), "concierge")
@@ -2156,24 +2156,24 @@ func TestSyncSendsConnectionUserAsTheBindingNoConnectionSends(t *testing.T) {
 		return sent, string(router.syncRaw[0]), logged.String()
 	}
 
-	said, raw, saidLog := sync("name: concierge\nconnectors:\n  - name: github\n    connection: user\n    required: true\n")
+	userSent, raw, userLog := sync("name: concierge\nconnectors:\n  - name: github\n    connection: user\n    required: true\n")
 	unset, _, unsetLog := sync("name: concierge\nconnectors:\n  - name: github\n    required: true\n")
 
-	if !reflect.DeepEqual(said, unset) {
-		t.Errorf("connection: user sent %v, no connection sent %v", said, unset)
+	if !reflect.DeepEqual(userSent, unset) {
+		t.Errorf("body for connection: user = %v, body for no connection = %v", userSent, unset)
 	}
 	if !strings.Contains(raw, `"connectors":[{"connection":{"type":"session"},"connector_id":"github","name":"github","required":true,"tool_patterns":["*"],"tools":[]}]`) {
 		t.Errorf("body = %s", raw)
 	}
-	if strings.Contains(saidLog, "no connection set") {
-		t.Errorf("warned of connection: user: %q", saidLog)
+	if strings.Contains(userLog, "no connection set") {
+		t.Errorf("warned of connection: user: %q", userLog)
 	}
-	if !strings.Contains(unsetLog, `level=WARN msg="agent.yaml connector has no connection set, so each user signs in with their own account (a user connection): add connection: user to say so, or name an app connection (a channel connector such as WhatsApp needs an app connection)" agent=concierge connector=github`) {
+	if !strings.Contains(unsetLog, `level=WARN msg="agent.yaml connector has no connection set, so each user signs in with their own account (a user connection). To keep this, add connection: user. To use an app connection, set connection to its id or label. A channel connector such as WhatsApp needs an app connection." agent=concierge connector=github`) {
 		t.Errorf("no warning for the entry with no connection in %q", unsetLog)
 	}
 }
 
-// Only user, as written, is a user connection: User and users stay app connection labels.
+// Only the exact value user is a user connection. User and users are app connection labels.
 func TestSyncResolvesALabelThatIsNotExactlyUser(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "concierge")
 	write(t, root, "agent.yaml", "name: concierge\nconnectors:\n  - name: github\n    connection: User\n  - name: issues\n    connector: linear\n    connection: users\n")

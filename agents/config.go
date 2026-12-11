@@ -155,8 +155,8 @@ func (a *Agent) syncFolder(ctx context.Context, client *acceleration.ClientWithR
 	for _, entry := range folder.Settings.Connectors {
 		if entry.Connection == nil {
 			a.logger.Warn("agent.yaml connector has no connection set, so each user signs in with their own account "+
-				"(a user connection): add connection: user to say so, or name an app connection (a channel connector such as "+
-				"WhatsApp needs an app connection)",
+				"(a user connection). To keep this, add connection: user. To use an app connection, set connection to "+
+				"its id or label. A channel connector such as WhatsApp needs an app connection.",
 				"agent", a.options.Name, "connector", entry.Name)
 		}
 	}

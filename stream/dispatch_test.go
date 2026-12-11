@@ -698,9 +698,9 @@ func TestAWorkerWhoseToolsAreRefusedStopsWaiting(t *testing.T) {
 }
 
 func TestAWorkerStoppingOnContextCancelSendsCloseFrame(t *testing.T) {
-	// On shutdown (e.g. SIGTERM cancelling RunDispatch's ctx), the worker should send a
-	// normal WebSocket close frame before closing TCP so the router deregisters it
-	// immediately instead of leaving it in rotation until pongWait.
+	// On shutdown, the worker sends a normal WebSocket close frame before it closes the TCP
+	// connection. An example is a SIGTERM that cancels the ctx of RunDispatch. The router then
+	// deregisters the worker immediately, and does not keep it in rotation until pongWait.
 	hosted := make(chan struct{}, 1)
 	closed := make(chan error, 1)
 	router := newPool(t, func(connection *websocket.Conn) {
