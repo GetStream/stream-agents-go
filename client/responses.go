@@ -164,12 +164,13 @@ func (i *Items) All(ctx context.Context) ([]acceleration.AgentResponseItem, erro
 	return collected, nil
 }
 
-// AgentResponse is one turn, and a way to read what it was made of.
+// AgentResponse is one turn, and a way to wait for or stream its answer.
 //
 // Create returns as soon as the agent has started answering rather than when it has finished,
 // because a model takes seconds and a request that waited them out would time out on anything
-// worth asking. So this is a handle on an answer in progress: Items reads what has been
-// written down so far, and Session.Events is what watches it arrive.
+// worth asking. On a live Session, Wait and Text wait for the full reply, TextStream
+// streams text chunks and Events streams the turn's events. Items reads what was recorded.
+// Ask one question at a time: socket turn IDs are not response IDs.
 type AgentResponse struct {
 	// Created is what the router said when it took the question.
 	Created acceleration.AgentResponse
@@ -177,6 +178,8 @@ type AgentResponse struct {
 	// (an incognito or speech-to-speech session, or the retry of a request_id already taken)
 	// has none to read, and its reads fail with ErrUnnamedTurn.
 	Items *Items
+
+	watcher *turnWatcher
 }
 
 // ID is the backend's id for the turn, empty for a session that records nothing.
@@ -412,7 +415,15 @@ func (r *Responses) create(ctx context.Context, request acceleration.CreateRespo
 	if r.pipeline != nil && request.RequestId != nil {
 		r.pipeline.Awaiting(*request.RequestId)
 	}
+	// The first socket event can beat the HTTP acknowledgement.
+	var watcher *turnWatcher
+	if r.pipeline != nil {
+		watcher = newTurnWatcher(r.pipeline)
+	}
 	created, err := api.CreateResponseWithResponse(ctx, r.sessionID, request)
+	if watcher != nil && (err != nil || created.JSON202 == nil) {
+		watcher.closed()
+	}
 	if err != nil {
 		return nil, fmt.Errorf("client: asking %s: %w", r.sessionID, err)
 	}
@@ -422,6 +433,7 @@ func (r *Responses) create(ctx context.Context, request acceleration.CreateRespo
 	return &AgentResponse{
 		Created: *created.JSON202,
 		Items:   newTurnItems(r.client, r.sessionID, created.JSON202.Id),
+		watcher: watcher,
 	}, nil
 }
 

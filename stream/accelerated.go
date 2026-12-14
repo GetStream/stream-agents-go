@@ -21,9 +21,10 @@ import (
 	"github.com/GetStream/stream-agents-go/tools"
 )
 
-// events is how many frames may be waiting to be read before the reader is holding up the
-// socket. A conversation produces a handful per turn, so anybody keeping up never fills it.
+// A session reader applies backpressure. Until one subscribes, keep a bounded backlog
+// so a caller reading only a response can finish even a long answer.
 const events = 64
+const sessionBacklog = 4096
 
 // hangupWithin bounds how long Leave waits for the backend to end the session it was told to
 // close. The backend closes the socket once the session has ended, well inside this.
@@ -266,6 +267,7 @@ type Pipeline struct {
 	unsettled   map[string]bool
 	socket      *Socket
 	events      chan Event
+	subscribed  bool
 	stop        context.CancelFunc
 	watcherDone chan struct{}
 	running     sync.WaitGroup
@@ -468,10 +470,14 @@ func (p *Pipeline) Watch(ctx context.Context, session *acceleration.Session) err
 			p.session = session
 			p.socket = socket
 			p.events = watched
+			p.subscribed = false
 			p.stop = stop
 			p.watcherDone = done
+			p.listeners.mu.Lock()
+			p.listeners.closed = false
+			p.listeners.mu.Unlock()
 			p.mu.Unlock()
-			go p.watch(watching, session.Id, socket, watched, done, resumable)
+			go p.watch(watching, session.Id, socket, done, resumable)
 			return nil
 		case pipelineLeaving:
 			left := p.left
@@ -546,11 +552,37 @@ func (p *Pipeline) abandon(ctx context.Context, id string) {
 
 // Events yields what the backend did until the call ends, when the channel closes.
 //
-// Nil before the pipeline has joined anything.
+// Nil before the pipeline has joined anything. The first call includes up to the last
+// 4096 events. Once subscribed, keep reading so a full channel does not stall the socket.
 func (p *Pipeline) Events() <-chan Event {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.subscribed = true
 	return p.events
+}
+
+func (p *Pipeline) deliver(ctx context.Context, event Event) error {
+	p.mu.Lock()
+	if !p.subscribed && len(p.events) == cap(p.events) {
+		// Only the socket reader has the channel until the first call to Events.
+		if cap(p.events) < sessionBacklog {
+			larger := make(chan Event, 2*cap(p.events))
+			for len(p.events) > 0 {
+				larger <- <-p.events
+			}
+			p.events = larger
+		} else {
+			<-p.events
+		}
+	}
+	out := p.events
+	p.mu.Unlock()
+	select {
+	case out <- event:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // Say speaks text on the call without going through the model.
@@ -1072,13 +1104,14 @@ func (p *Pipeline) command(frame Frame) error {
 
 // watch reads the session's socket until it ends, translating as it goes.
 //
-// The socket and the channel are handed in rather than read back off the pipeline, because
-// leaving clears both and a call can be left before this has run at all. A resumable
+// The socket is handed in because leaving clears it and a call can be left before this
+// has run at all. Leave waits for done before another Watch can replace p.events. A resumable
 // socket that drops without the session ending is opened again after the last frame read,
 // and the channel stays open across it.
-func (p *Pipeline) watch(ctx context.Context, sessionID string, socket *Socket, out chan<- Event, done chan struct{}, resumable bool) {
+func (p *Pipeline) watch(ctx context.Context, sessionID string, socket *Socket, done chan struct{}, resumable bool) {
 	defer close(done)
-	defer close(out)
+	defer p.listeners.close()
+	defer func() { close(p.events) }()
 	// Closed before the channel is, so a socket the router ended no longer reads as open:
 	// Leave then stops the session over HTTP rather than writing to a closed socket.
 	defer func() {
@@ -1089,7 +1122,7 @@ func (p *Pipeline) watch(ctx context.Context, sessionID string, socket *Socket, 
 
 	cursor := ""
 	for reconnected := false; ; reconnected = true {
-		err := p.read(ctx, sessionID, socket, out, &cursor, reconnected)
+		err := p.read(ctx, sessionID, socket, &cursor, reconnected)
 		if !resumable || !dropped(err) || ctx.Err() != nil {
 			if err != nil && ctx.Err() == nil && !errors.Is(err, ErrSocketClosed) {
 				p.logger.Debug("the session socket ended", "error", err)
@@ -1114,7 +1147,7 @@ func (p *Pipeline) watch(ctx context.Context, sessionID string, socket *Socket, 
 
 // read reads one socket until it ends, keeping cursor at the last frame read. A reconnected
 // socket's resumed frame is handed on, where a first one only says where the stream starts.
-func (p *Pipeline) read(ctx context.Context, sessionID string, socket *Socket, out chan<- Event, cursor *string, reconnected bool) error {
+func (p *Pipeline) read(ctx context.Context, sessionID string, socket *Socket, cursor *string, reconnected bool) error {
 	// A read blocks in the socket rather than on a channel, so a pipeline told to stop
 	// reaches it by closing the connection underneath it.
 	stopped := make(chan struct{})
@@ -1170,10 +1203,8 @@ func (p *Pipeline) read(ctx context.Context, sessionID string, socket *Socket, o
 
 		event := eventOf(frame)
 		p.observe(event)
-		select {
-		case out <- event:
-		case <-ctx.Done():
-			return ctx.Err()
+		if err := p.deliver(ctx, event); err != nil {
+			return err
 		}
 	}
 }
