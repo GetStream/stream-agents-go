@@ -590,6 +590,8 @@ func (s *Session) RemoveTool(ctx context.Context, name string) error {
 }
 
 // Events yields what the backend did until the conversation ends, when the channel closes.
+// The first call includes the last 4096 events at most. After calling Events, keep
+// reading the channel so a full channel does not stall live responses.
 func (s *Session) Events() <-chan stream.Event { return s.pipeline.Events() }
 
 // On calls handle with every event of kind until off is called. See stream.Pipeline.On.

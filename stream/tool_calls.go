@@ -8,13 +8,20 @@ import (
 	"github.com/GetStream/stream-agents-go/acceleration"
 )
 
-// listeners are the handlers On registered, by the kind of event each wants, and the last
+// listeners are the handlers On and OnAny registered, and the last
 // state of every tool call the session reported.
 type listeners struct {
 	mu        sync.Mutex
 	next      int
 	by        map[string]map[int]func(Event)
+	all       map[int]anyListener
+	closed    bool
 	toolCalls map[string]acceleration.ToolCallState
+}
+
+type anyListener struct {
+	handle  func(Event)
+	onClose func()
 }
 
 // On calls handle with every event of kind the session reports, such as "tool_call.finished"
@@ -36,6 +43,45 @@ func (p *Pipeline) On(kind string, handle func(Event)) (off func()) {
 		p.listeners.mu.Lock()
 		defer p.listeners.mu.Unlock()
 		delete(p.listeners.by[kind], id)
+	}
+}
+
+// OnAny calls handle on the socket reader before each event reaches Events. It calls
+// onClose when the session ends (immediately if already closed), unless removed with off.
+func (p *Pipeline) OnAny(handle func(Event), onClose func()) (off func()) {
+	l := &p.listeners
+	l.mu.Lock()
+	if l.closed {
+		l.mu.Unlock()
+		if onClose != nil {
+			onClose()
+		}
+		return func() {}
+	}
+	if l.all == nil {
+		l.all = make(map[int]anyListener)
+	}
+	id := l.next
+	l.next++
+	l.all[id] = anyListener{handle, onClose}
+	l.mu.Unlock()
+	return func() {
+		l.mu.Lock()
+		delete(l.all, id)
+		l.mu.Unlock()
+	}
+}
+
+func (l *listeners) close() {
+	l.mu.Lock()
+	l.closed = true
+	closing := l.all
+	l.all = nil
+	l.mu.Unlock()
+	for _, listener := range closing {
+		if listener.onClose != nil {
+			listener.onClose()
+		}
 	}
 }
 
@@ -68,9 +114,14 @@ func (p *Pipeline) observe(event Event) {
 		}
 		p.listeners.toolCalls[event.ToolCall.ToolCallId] = *event.ToolCall
 	}
-	handlers := make([]func(Event), 0, len(p.listeners.by[event.Kind]))
+	handlers := make([]func(Event), 0, len(p.listeners.by[event.Kind])+len(p.listeners.all))
 	for _, handle := range p.listeners.by[event.Kind] {
 		handlers = append(handlers, handle)
+	}
+	for _, listener := range p.listeners.all {
+		if listener.handle != nil {
+			handlers = append(handlers, listener.handle)
+		}
 	}
 	p.listeners.mu.Unlock()
 	for _, handle := range handlers {

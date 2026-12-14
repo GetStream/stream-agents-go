@@ -50,6 +50,8 @@ type router struct {
 	frames []map[string]any
 	// calls are the tool calls a session's socket sends once it opens, by session id.
 	calls map[string][]map[string]any
+	// socket lets a test send events after the question arrives.
+	socket chan *websocket.Conn
 	// connections are the stored connections, oldest first.
 	connections []acceleration.Connection
 	// unrecorded answers a question with no response id, as the router does for a session
@@ -444,6 +446,9 @@ func newRouter(t *testing.T) *router {
 				return
 			}
 		}
+		if backend.socket != nil {
+			backend.socket <- connection
+		}
 		for {
 			var frame map[string]any
 			if err := connection.ReadJSON(&frame); err != nil || frame["type"] == "close" {
@@ -607,8 +612,11 @@ func TestASessionIsOpenedAgainstTheAgentByName(t *testing.T) {
 	if body["agent"] != "docs" {
 		t.Errorf("the session was opened against %v", body["agent"])
 	}
-	if body["title"] != "Is Stream better?" || body["project_id"] != "docs" {
+	if body["title"] != "Is Stream better?" || body["project_id"] != "docs" || body["description"] != "The comparison question, again" {
 		t.Errorf("the labels went over as %v", body)
+	}
+	if custom, _ := body["custom"].(map[string]any); custom["ticket"] != "4721" {
+		t.Errorf("the custom data went over as %v", body["custom"])
 	}
 	if _, asked := body["start_voice"]; asked {
 		t.Error("a session that asks for no voice should be held in writing")
