@@ -55,6 +55,15 @@ type Credentials interface {
 // redacted stands for a secret where credentials are printed or logged.
 const redacted = "[redacted]"
 
+// The names of the values the router stores, which are also the keys of a log record.
+const (
+	keyClientID     = "client_id"
+	keyClientSecret = "client_secret"
+	keyToken        = "token"
+	keyAPIKey       = "api_key"
+	keyHeader       = "header"
+)
+
 // isNil is true for nil credentials and for a nil pointer to one, which both mean no values.
 func isNil(credentials Credentials) bool {
 	if credentials == nil {
@@ -68,15 +77,16 @@ func isNil(credentials Credentials) bool {
 // connection such as salesforce. The router gets a token with them when they are stored.
 type ClientCredentials struct {
 	ClientID     string
-	ClientSecret string
+	ClientSecret string `json:"-"`
 }
 
 func (c ClientCredentials) values() map[string]string {
-	return map[string]string{"client_id": c.ClientID, "client_secret": c.ClientSecret}
+	return map[string]string{keyClientID: c.ClientID, keyClientSecret: c.ClientSecret}
 }
 
-// String hides the secret when fmt prints the credentials as a value, a pointer or a list element.
-// Inside another struct the secret still shows: fmt prints an unexported field, and slog's JSON handler writes an exported one.
+// String hides the secret when fmt prints the credentials with %v, %+v, %#v, %s, %q or %x, as a
+// value, a pointer, a list element or an exported field. The secret still shows with %d or %t,
+// and in an unexported field. The json tag keeps it out of JSON, which is how slog writes a list or map.
 func (c ClientCredentials) String() string {
 	return fmt.Sprintf("ClientCredentials{ClientID: %s, ClientSecret: %s}", c.ClientID, redacted)
 }
@@ -86,20 +96,21 @@ func (c ClientCredentials) GoString() string { return c.String() }
 
 // LogValue hides the secret in a log record.
 func (c ClientCredentials) LogValue() slog.Value {
-	return slog.GroupValue(slog.String("client_id", c.ClientID), slog.String("client_secret", redacted))
+	return slog.GroupValue(slog.String(keyClientID, c.ClientID), slog.String(keyClientSecret, redacted))
 }
 
 // BearerToken is the token of a bearer connection.
 type BearerToken struct {
-	Token string
+	Token string `json:"-"`
 }
 
 func (b BearerToken) values() map[string]string {
-	return map[string]string{"token": b.Token}
+	return map[string]string{keyToken: b.Token}
 }
 
-// String hides the token when fmt prints it as a value, a pointer or a list element.
-// Inside another struct the token still shows: fmt prints an unexported field, and slog's JSON handler writes an exported one.
+// String hides the token when fmt prints it with %v, %+v, %#v, %s, %q or %x, as a value, a
+// pointer, a list element or an exported field. The token still shows with %d or %t, and in an
+// unexported field. The json tag keeps it out of JSON, which is how slog writes a list or map.
 func (b BearerToken) String() string { return "BearerToken{Token: " + redacted + "}" }
 
 // GoString is String for %#v.
@@ -107,22 +118,23 @@ func (b BearerToken) GoString() string { return b.String() }
 
 // LogValue hides the token in a log record.
 func (b BearerToken) LogValue() slog.Value {
-	return slog.GroupValue(slog.String("token", redacted))
+	return slog.GroupValue(slog.String(keyToken, redacted))
 }
 
 // APIKeyCredentials are the key of an api_key connection, and the HTTP header the provider
 // reads it from.
 type APIKeyCredentials struct {
-	Key    string
+	Key    string `json:"-"`
 	Header string
 }
 
 func (k APIKeyCredentials) values() map[string]string {
-	return map[string]string{"api_key": k.Key, "header": k.Header}
+	return map[string]string{keyAPIKey: k.Key, keyHeader: k.Header}
 }
 
-// String hides the key when fmt prints the credentials as a value, a pointer or a list element.
-// Inside another struct the key still shows: fmt prints an unexported field, and slog's JSON handler writes an exported one.
+// String hides the key when fmt prints the credentials with %v, %+v, %#v, %s, %q or %x, as a
+// value, a pointer, a list element or an exported field. The key still shows with %d or %t, and
+// in an unexported field. The json tag keeps it out of JSON, which is how slog writes a list or map.
 func (k APIKeyCredentials) String() string {
 	return fmt.Sprintf("APIKeyCredentials{Key: %s, Header: %s}", redacted, k.Header)
 }
@@ -132,7 +144,7 @@ func (k APIKeyCredentials) GoString() string { return k.String() }
 
 // LogValue hides the key in a log record.
 func (k APIKeyCredentials) LogValue() slog.Value {
-	return slog.GroupValue(slog.String("api_key", redacted), slog.String("header", k.Header))
+	return slog.GroupValue(slog.String(keyAPIKey, redacted), slog.String(keyHeader, k.Header))
 }
 
 // ConnectionOptions is whose connection Get and Delete reach.
@@ -216,7 +228,7 @@ func (c *Connections) Authorize(ctx context.Context, id string, options Authoriz
 // connects it. It acts for the connection's owner. Pass nil for a connection with the none scheme.
 // A 409 means the connection changed since you read it: read it again with Get and retry. It
 // also means the connector no longer takes the connection's owner type, which a retry does not fix.
-// A 400 means the credentials do not fit the connection's scheme, or the provider refused them.
+// A 400 is the router's refusal: its message says the cause.
 func (c *Connections) SetCredentials(ctx context.Context, connection acceleration.Connection, credentials Credentials) (acceleration.Connection, error) {
 	if connection.Id == nil || connection.Revision == nil {
 		return acceleration.Connection{}, errors.New("client: SetCredentials needs the connection's id and revision: " +

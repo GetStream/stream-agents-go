@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -926,37 +927,60 @@ func TestAPointerToCredentialsIsSentLikeTheValue(t *testing.T) {
 	}
 }
 
-// Catches credentials that print their secret with fmt as a value, a pointer, in an exported field
-// or in a list, or that log it through slog as a value, while the ID and header stay readable.
+// Catches credentials that print their secret with fmt (%v, %+v, %#v, %s, %q, %x) as a value, a
+// pointer, in an exported field or in a list, or that log it through slog (text and JSON) as a
+// value, in a list, in a map or in an exported field, while the ID and header stay readable.
 func TestCredentialsNeverPrintTheirSecret(t *testing.T) {
 	const secret = "s3cr3t-value"
 	for name, c := range map[string]struct {
 		credentials Credentials
 		shown       string
+		fields      []string // what slog's text handler writes for the credentials as a value
 	}{
-		"client credentials": {ClientCredentials{ClientID: "client-7", ClientSecret: secret}, "client-7"},
-		"bearer token":       {BearerToken{Token: secret}, "redacted"},
-		"api key":            {APIKeyCredentials{Key: secret, Header: "X-Key-7"}, "X-Key-7"},
+		"client credentials": {ClientCredentials{ClientID: "client-7", ClientSecret: secret}, "client-7",
+			[]string{"credentials.client_id=client-7", "credentials.client_secret=[redacted]"}},
+		"bearer token": {BearerToken{Token: secret}, "redacted", []string{"credentials.token=[redacted]"}},
+		"api key": {APIKeyCredentials{Key: secret, Header: "X-Key-7"}, "X-Key-7",
+			[]string{"credentials.api_key=[redacted]", "credentials.header=X-Key-7"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			var logged bytes.Buffer
-			slog.New(slog.NewTextHandler(&logged, nil)).Info("saving", "credentials", c.credentials)
-			slog.New(slog.NewJSONHandler(&logged, nil)).Info("saving", "credentials", c.credentials)
-			outputs := map[string]string{"slog": logged.String()}
 			held := reflect.New(reflect.TypeOf(c.credentials))
 			held.Elem().Set(reflect.ValueOf(c.credentials))
-			for _, verb := range []string{"%v", "%+v", "%#v", "%s"} {
+			outputs := map[string]string{}
+			for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%q", "%x"} {
 				outputs[verb] = fmt.Sprintf(verb, c.credentials)
 				outputs["pointer "+verb] = fmt.Sprintf(verb, held.Interface())
 				outputs["nested "+verb] = fmt.Sprintf(verb, struct{ Credentials Credentials }{c.credentials})
 				outputs["list "+verb] = fmt.Sprintf(verb, []Credentials{c.credentials})
 			}
 			for verb, out := range outputs {
-				if strings.Contains(out, secret) {
+				if strings.Contains(out, secret) || strings.Contains(out, hex.EncodeToString([]byte(secret))) {
 					t.Errorf("%s printed the secret: %s", verb, out)
 				}
-				if !strings.Contains(out, c.shown) {
+				if !strings.HasSuffix(verb, "%x") && !strings.Contains(out, c.shown) {
 					t.Errorf("%s hid more than the secret: %s", verb, out)
+				}
+			}
+			for _, handler := range []string{"text", "json"} {
+				var logged bytes.Buffer
+				logger := slog.New(slog.NewTextHandler(&logged, nil))
+				if handler == "json" {
+					logger = slog.New(slog.NewJSONHandler(&logged, nil))
+				}
+				logger.Info("saving", "credentials", c.credentials, "pointer", held.Interface())
+				if out := logged.String(); strings.Contains(out, secret) || !strings.Contains(out, c.shown) {
+					t.Errorf("slog %s as a value logged %s", handler, out)
+				}
+				for _, field := range c.fields {
+					if handler == "text" && !strings.Contains(logged.String(), field) {
+						t.Errorf("slog text did not log %s: %s", field, logged.String())
+					}
+				}
+				logged.Reset()
+				logger.Info("saving", "list", []Credentials{c.credentials}, "map", map[string]any{"c": c.credentials},
+					"any", []any{c.credentials}, "nested", struct{ Credentials Credentials }{c.credentials})
+				if strings.Contains(logged.String(), secret) {
+					t.Errorf("slog %s in a list, map or exported field logged the secret: %s", handler, logged.String())
 				}
 			}
 		})
