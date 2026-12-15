@@ -42,7 +42,8 @@ type ConnectionRequest struct {
 	// with several schemes, such as salesforce, may have none: then name one.
 	AuthScheme string
 	// Inputs are values for the connector's inputs, such as {"environment": "sandbox"} for
-	// salesforce. An input left out has its default value. One with no default must be set, unless the connector marks it optional.
+	// salesforce. An optional input left out is not sent. An input left out that is not optional
+	// gets its default value; one with no default must be set.
 	Inputs map[string]string
 }
 
@@ -85,8 +86,9 @@ func (c ClientCredentials) values() map[string]string {
 }
 
 // String hides the secret when fmt prints the credentials with %v, %+v, %#v, %s, %q or %x, as a
-// value, a pointer, a list element or an exported field. The secret still shows with %d or %t,
-// and in an unexported field. The json tag keeps it out of JSON, which is how slog's JSON handler writes a list or map.
+// value, a pointer, a list element or an exported field. The secret still shows with %d or %t, and
+// in an unexported field. The json tag keeps it out of JSON, which is how slog's JSON handler
+// writes a list or map.
 func (c ClientCredentials) String() string {
 	return fmt.Sprintf("ClientCredentials{ClientID: %s, ClientSecret: %s}", c.ClientID, redacted)
 }
@@ -108,9 +110,9 @@ func (b BearerToken) values() map[string]string {
 	return map[string]string{keyToken: b.Token}
 }
 
-// String hides the token when fmt prints it with %v, %+v, %#v, %s, %q or %x, as a value, a
-// pointer, a list element or an exported field. The token still shows with %d or %t, and in an
-// unexported field. The json tag keeps it out of JSON, which is how slog's JSON handler writes a list or map.
+// String hides the token when fmt prints it with %v, %+v, %#v, %s, %q or %x, as a value, a pointer,
+// a list element or an exported field. The token still shows with %d or %t, and in an unexported
+// field. The json tag keeps it out of JSON, which is how slog's JSON handler writes a list or map.
 func (b BearerToken) String() string { return "BearerToken{Token: " + redacted + "}" }
 
 // GoString is String for %#v.
@@ -132,9 +134,10 @@ func (k APIKeyCredentials) values() map[string]string {
 	return map[string]string{keyAPIKey: k.Key, keyHeader: k.Header}
 }
 
-// String hides the key when fmt prints the credentials with %v, %+v, %#v, %s, %q or %x, as a
-// value, a pointer, a list element or an exported field. The key still shows with %d or %t, and
-// in an unexported field. The json tag keeps it out of JSON, which is how slog's JSON handler writes a list or map.
+// String hides the key when fmt prints the credentials with %v, %+v, %#v, %s, %q or %x, as a value,
+// a pointer, a list element or an exported field. The key still shows with %d or %t, and in an
+// unexported field. The json tag keeps it out of JSON, which is how slog's JSON handler writes a
+// list or map.
 func (k APIKeyCredentials) String() string {
 	return fmt.Sprintf("APIKeyCredentials{Key: %s, Header: %s}", redacted, k.Header)
 }
