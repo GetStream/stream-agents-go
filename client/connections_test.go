@@ -764,11 +764,17 @@ func TestABackendBuiltForAUserActsForTheUserACallNames(t *testing.T) {
 	}
 	connections := app.Connections()
 
-	created := connectFor(t, connections, "linear", "alice")
+	created, err := connections.Create(t.Context(), ConnectionRequest{Connector: "linear", UserID: "alice", AuthScheme: "bearer"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := connections.Authorize(t.Context(), *created.Id, AuthorizeOptions{UserID: "alice", Email: "alice@example.com"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := connections.Get(t.Context(), *created.Id, ConnectionOptions{UserID: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connections.SetCredentials(t.Context(), created, BearerToken{Token: "token-1"}); err != nil {
 		t.Fatal(err)
 	}
 	if listed, err := connections.List(t.Context(), ConnectionFilter{UserID: "alice"}); err != nil || len(listed) != 1 {
@@ -785,7 +791,7 @@ func TestABackendBuiltForAUserActsForTheUserACallNames(t *testing.T) {
 	}
 	backend.mu.Lock()
 	defer backend.mu.Unlock()
-	if len(backend.heard) != 5 {
+	if len(backend.heard) != 6 {
 		t.Fatalf("the router heard %v", backend.asked)
 	}
 	for at, heard := range backend.heard {
@@ -808,6 +814,23 @@ func TestABackendBuiltForAUserNamingNoUserSendsWhatItAlwaysDid(t *testing.T) {
 
 	if claims := claimsHeard(t, backend, "secret"); !reflect.DeepEqual(claims, []jwt.MapClaims{{"kind": "authenticated", "user_id": "ada"}}) {
 		t.Errorf("the list carried %v", claims)
+	}
+}
+
+// Catches a create that sends fixed inputs, or only some of those it was given.
+func TestCreateSendsEveryInputItIsGiven(t *testing.T) {
+	backend := newRouter(t)
+	connections := backend.client(t).Connections()
+
+	if _, err := connections.Create(t.Context(), ConnectionRequest{
+		Connector: "custom", Inputs: map[string]string{"environment": "production", "region": "eu-1"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	sent := backend.body(t, "POST", "/v1/agents/connections")
+	if want := map[string]any{"environment": "production", "region": "eu-1"}; !reflect.DeepEqual(sent["inputs"], want) {
+		t.Errorf("the create sent inputs %v", sent["inputs"])
 	}
 }
 
