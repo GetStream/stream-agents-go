@@ -69,7 +69,8 @@ func (b BearerToken) values() map[string]string {
 	return map[string]string{"token": b.Token}
 }
 
-// APIKeyCredentials are the key of an api_key connection, and the HTTP header the provider reads it from.
+// APIKeyCredentials are the key of an api_key connection, and the HTTP header the provider
+// reads it from.
 type APIKeyCredentials struct {
 	Key    string
 	Header string
