@@ -798,6 +798,27 @@ An app's connection is reached by every call of a backend, one naming a user inc
 `List` with a `UserID` lists only that user's. Leave the user empty for the app's own
 connection, which any of its agents may be bound to.
 
+Some connections sign in with credentials instead of a user's consent. For Salesforce, create the
+connection with the `oauth2_client_credentials` scheme and store your connected app's client ID
+and secret. The router uses them to get a token at once, and the connection's status becomes `connected`:
+
+```go
+connection, err := connections.Create(ctx, client.ConnectionRequest{
+    Connector:  "salesforce",
+    AuthScheme: "oauth2_client_credentials",
+    Inputs:     map[string]string{"environment": "sandbox"},
+})
+connection, err = connections.SetCredentials(ctx, connection, client.ClientCredentials{
+    ClientID: os.Getenv("SALESFORCE_CLIENT_ID"), ClientSecret: os.Getenv("SALESFORCE_CLIENT_SECRET"),
+})
+```
+
+`client.BearerToken` and `client.APIKeyCredentials` work the same way for a `bearer` or
+`api_key` connection. `SetCredentials` sends the revision of the connection you pass. If the
+connection changed since you read it, the router answers with a 409 `*stream.RouterError`:
+read it again with `Get` and retry. A 409 also comes when the connector no longer takes the
+connection's owner type, and a retry does not fix that.
+
 ## Layout
 
 | Path            | What is in it                                                     |

@@ -1,12 +1,16 @@
 package client
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -70,11 +74,14 @@ func (r *router) serveConnections(mux *http.ServeMux) {
 			return
 		}
 		connectorID, _ := sent["connector_id"].(string)
+		scheme, _ := sent["auth_scheme"].(string)
 		created := acceleration.Connection{
 			Id:          ptr(fmt.Sprintf("connection-%d", len(r.connections)+1)),
 			ConnectorId: connectorID,
+			AuthScheme:  cmp.Or(scheme, "oauth2_code"),
 			Owner:       acceleration.ConnectionOwner{Type: acceleration.ConnectionOwnerType(owner["type"].(string))},
 			Status:      acceleration.ConnectionStatusPending,
+			Revision:    ptr(int64(1)),
 		}
 		if named {
 			created.Owner.UserId = &userID
@@ -140,6 +147,33 @@ func (r *router) serveConnections(mux *http.ServeMux) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
+	mux.HandleFunc("PUT /v1/agents/connections/{id}/credentials", func(w http.ResponseWriter, request *http.Request) {
+		r.record(request)
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		at := r.reachable(request)
+		if at < 0 {
+			connectionNotFound(w)
+			return
+		}
+		sent := r.bodies[request.Method+" "+request.URL.Path]
+		connection := &r.connections[at]
+		if sent["expected_revision"] != float64(*connection.Revision) {
+			answer(w, http.StatusConflict, acceleration.ErrorResponse{Error: acceleration.ErrorDetail{
+				Type: "conflict", Code: "conflict", Message: "the revision of the connection is different from expected_revision",
+			}})
+			return
+		}
+		values, _ := sent["values"].(map[string]any)
+		if !slices.Equal(slices.Sorted(maps.Keys(values)), schemeValues[connection.AuthScheme]) {
+			refuseConnection(w, "the values do not match the auth_scheme of the connection")
+			return
+		}
+		connection.Status = acceleration.ConnectionStatusConnected
+		connection.Revision = ptr(*connection.Revision + 1)
+		answer(w, http.StatusOK, *connection)
+	})
+
 	mux.HandleFunc("POST /v1/agents/connections/{id}/authorizations", func(w http.ResponseWriter, request *http.Request) {
 		r.record(request)
 		r.mu.Lock()
@@ -157,6 +191,15 @@ func (r *router) serveConnections(mux *http.ServeMux) {
 			ExpiresAt:    pinnedAt.Add(10 * time.Minute),
 		})
 	})
+}
+
+// schemeValues are the names of the values each auth scheme takes, sorted, as the router reads
+// them on a credentials write.
+var schemeValues = map[string][]string{
+	"oauth2_client_credentials": {"client_id", "client_secret"},
+	"bearer":                    {"token"},
+	"api_key":                   {"api_key", "header"},
+	"none":                      nil,
 }
 
 // reachable is the index of the connection a request names, if the request may reach it, and
@@ -423,6 +466,13 @@ func TestAConnectionWithNoIDIsRefusedBeforeTheRouter(t *testing.T) {
 	if err := connections.Delete(t.Context(), "", ConnectionOptions{UserID: "anya"}); err == nil {
 		t.Error("a connection with no id was deleted")
 	}
+	for _, connection := range []acceleration.Connection{
+		{}, {Revision: ptr(int64(1))}, {Id: ptr("")}, {Id: ptr(""), Revision: ptr(int64(1))}, {Id: ptr("connection-1")},
+	} {
+		if _, err := connections.SetCredentials(t.Context(), connection, BearerToken{Token: "token-1"}); err == nil {
+			t.Errorf("credentials were set for %+v", connection)
+		}
+	}
 	if got := arrived.Load(); got != 0 {
 		t.Errorf("the router was asked %d times", got)
 	}
@@ -451,7 +501,10 @@ func TestAConnectionRefusalIsTheRoutersError(t *testing.T) {
 		_, read := connections.Get(ctx, "connection-1", ConnectionOptions{UserID: "anya"})
 		_, listed := connections.List(ctx, ConnectionFilter{UserID: "anya"})
 		deleted := connections.Delete(ctx, "connection-1", ConnectionOptions{UserID: "anya"})
-		for name, err := range map[string]error{"create": created, "authorize": authorized, "get": read, "list": listed, "delete": deleted} {
+		_, saved := connections.SetCredentials(ctx, acceleration.Connection{Id: ptr("connection-1"), Revision: ptr(int64(1))}, nil)
+		for name, err := range map[string]error{
+			"create": created, "authorize": authorized, "get": read, "list": listed, "delete": deleted, "set credentials": saved,
+		} {
 			var refused *stream.RouterError
 			switch {
 			case ctx == cancelled && !errors.Is(err, context.Canceled):
@@ -489,7 +542,10 @@ func TestEveryCallSendsTheUserItNamesAsTheActingUser(t *testing.T) {
 	backend := newRouter(t)
 	connections := backend.client(t).Connections()
 	app := connectFor(t, connections, "github", "")
-	created := connectFor(t, connections, "linear", "alice")
+	created, err := connections.Create(t.Context(), ConnectionRequest{Connector: "linear", UserID: "alice", AuthScheme: "bearer"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	one := "/v1/agents/connections/" + *created.Id
 	if _, err := connections.Authorize(t.Context(), *created.Id, AuthorizeOptions{UserID: "alice"}); err != nil {
 		t.Fatal(err)
@@ -500,10 +556,14 @@ func TestEveryCallSendsTheUserItNamesAsTheActingUser(t *testing.T) {
 	if _, err := connections.List(t.Context(), ConnectionFilter{UserID: "alice"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := connections.Delete(t.Context(), *created.Id, ConnectionOptions{UserID: "alice"}); err != nil {
+	connected, err := connections.SetCredentials(t.Context(), created, BearerToken{Token: "token-1"})
+	if err != nil {
 		t.Fatal(err)
 	}
-	for _, call := range []string{"POST /v1/agents/connections", "POST " + one + "/authorizations", "GET " + one, "GET /v1/agents/connections", "DELETE " + one} {
+	if err := connections.Delete(t.Context(), *connected.Id, ConnectionOptions{UserID: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range []string{"POST /v1/agents/connections", "POST " + one + "/authorizations", "GET " + one, "PUT " + one + "/credentials", "GET /v1/agents/connections", "DELETE " + one} {
 		method, path, _ := strings.Cut(call, " ")
 		want := []string{"alice"}
 		if call == "POST /v1/agents/connections" {
@@ -531,6 +591,35 @@ func TestEveryCallSendsTheUserItNamesAsTheActingUser(t *testing.T) {
 	}
 }
 
+// Catches a credentials write sent to another connection than the one passed.
+func TestCredentialsGoToTheConnectionPassed(t *testing.T) {
+	backend := newRouter(t)
+	connections := backend.client(t).Connections()
+	first, err := connections.Create(t.Context(), ConnectionRequest{Connector: "linear", UserID: "alice", AuthScheme: "bearer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := connections.Create(t.Context(), ConnectionRequest{Connector: "linear", UserID: "alice", AuthScheme: "bearer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := connections.SetCredentials(t.Context(), second, BearerToken{Token: "token-2"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if acting := backend.actingFor("PUT", "/v1/agents/connections/"+*second.Id+"/credentials"); !slices.Equal(acting, []string{"alice"}) {
+		t.Errorf("the second connection's write acted for %q", acting)
+	}
+	read, err := connections.Get(t.Context(), *first.Id, ConnectionOptions{UserID: "alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.Status != acceleration.ConnectionStatusPending {
+		t.Errorf("the first connection became %s", read.Status)
+	}
+}
+
 // connectionCalls is every connections call naming a user, as a device or a page would make it.
 func connectionCalls(connections *Connections) map[string]func() error {
 	call := func(_ any, err error) error { return err }
@@ -549,6 +638,12 @@ func connectionCalls(connections *Connections) map[string]func() error {
 		},
 		"delete": func() error {
 			return connections.Delete(context.Background(), "c-1", ConnectionOptions{UserID: "alice"})
+		},
+		"set credentials": func() error {
+			return call(connections.SetCredentials(context.Background(), acceleration.Connection{
+				Id: ptr("c-1"), Revision: ptr(int64(1)),
+				Owner: acceleration.ConnectionOwner{Type: acceleration.ConnectionOwnerTypeUser, UserId: ptr("alice")},
+			}, BearerToken{Token: "token-1"}))
 		},
 	}
 }
@@ -669,11 +764,17 @@ func TestABackendBuiltForAUserActsForTheUserACallNames(t *testing.T) {
 	}
 	connections := app.Connections()
 
-	created := connectFor(t, connections, "linear", "alice")
+	created, err := connections.Create(t.Context(), ConnectionRequest{Connector: "linear", UserID: "alice", AuthScheme: "bearer"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := connections.Authorize(t.Context(), *created.Id, AuthorizeOptions{UserID: "alice", Email: "alice@example.com"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := connections.Get(t.Context(), *created.Id, ConnectionOptions{UserID: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connections.SetCredentials(t.Context(), created, BearerToken{Token: "token-1"}); err != nil {
 		t.Fatal(err)
 	}
 	if listed, err := connections.List(t.Context(), ConnectionFilter{UserID: "alice"}); err != nil || len(listed) != 1 {
@@ -690,7 +791,7 @@ func TestABackendBuiltForAUserActsForTheUserACallNames(t *testing.T) {
 	}
 	backend.mu.Lock()
 	defer backend.mu.Unlock()
-	if len(backend.heard) != 5 {
+	if len(backend.heard) != 6 {
 		t.Fatalf("the router heard %v", backend.asked)
 	}
 	for at, heard := range backend.heard {
@@ -713,5 +814,251 @@ func TestABackendBuiltForAUserNamingNoUserSendsWhatItAlwaysDid(t *testing.T) {
 
 	if claims := claimsHeard(t, backend, "secret"); !reflect.DeepEqual(claims, []jwt.MapClaims{{"kind": "authenticated", "user_id": "ada"}}) {
 		t.Errorf("the list carried %v", claims)
+	}
+}
+
+// Catches a create that sends fixed inputs, or only some of those it was given.
+func TestCreateSendsEveryInputItIsGiven(t *testing.T) {
+	backend := newRouter(t)
+	connections := backend.client(t).Connections()
+
+	if _, err := connections.Create(t.Context(), ConnectionRequest{
+		Connector: "custom", Inputs: map[string]string{"environment": "production", "region": "eu-1"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	sent := backend.body(t, "POST", "/v1/agents/connections")
+	if want := map[string]any{"environment": "production", "region": "eu-1"}; !reflect.DeepEqual(sent["inputs"], want) {
+		t.Errorf("the create sent inputs %v", sent["inputs"])
+	}
+}
+
+// Catches a create that drops the auth scheme or the inputs. Also catches a credentials write
+// that sends wrong values or another revision, or acts for a user other than the owner.
+func TestClientCredentialsConnectASalesforceConnection(t *testing.T) {
+	backend := newRouter(t)
+	connections := backend.client(t).Connections()
+
+	created, err := connections.Create(t.Context(), ConnectionRequest{
+		Connector: "salesforce", UserID: "anya",
+		AuthScheme: "oauth2_client_credentials", Inputs: map[string]string{"environment": "sandbox"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{
+		"connector_id": "salesforce", "auth_scheme": "oauth2_client_credentials",
+		"inputs": map[string]any{"environment": "sandbox"}, "owner": map[string]any{"type": "user", "user_id": "anya"},
+	}
+	if sent := backend.body(t, "POST", "/v1/agents/connections"); !reflect.DeepEqual(sent, want) {
+		t.Errorf("the create sent %v", sent)
+	}
+
+	connected, err := connections.SetCredentials(t.Context(), created,
+		ClientCredentials{ClientID: "client-1", ClientSecret: "secret-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	path := "/v1/agents/connections/" + *created.Id + "/credentials"
+	want = map[string]any{"expected_revision": float64(1), "values": map[string]any{"client_id": "client-1", "client_secret": "secret-1"}}
+	if sent := backend.body(t, "PUT", path); !reflect.DeepEqual(sent, want) {
+		t.Errorf("the credentials write sent %v", sent)
+	}
+	if acting := backend.actingFor("PUT", path); !slices.Equal(acting, []string{"anya"}) {
+		t.Errorf("the credentials write acted for %q", acting)
+	}
+	if connected.Status != acceleration.ConnectionStatusConnected || *connected.Revision != 2 || *connected.Id != *created.Id {
+		t.Errorf("the connection came back as %+v", connected)
+	}
+}
+
+// sentForScheme creates an app connection with scheme, stores credentials on it and returns the
+// JSON body of that write. It fails the test if the write acted for a user or did not connect.
+func sentForScheme(t *testing.T, scheme string, credentials Credentials) map[string]any {
+	t.Helper()
+	backend := newRouter(t)
+	connections := backend.client(t).Connections()
+	created, err := connections.Create(t.Context(), ConnectionRequest{Connector: "custom", AuthScheme: scheme})
+	if err != nil {
+		t.Fatal(err)
+	}
+	connected, err := connections.SetCredentials(t.Context(), created, credentials)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/v1/agents/connections/" + *created.Id + "/credentials"
+	if acting := backend.actingFor("PUT", path); !slices.Equal(acting, []string{""}) {
+		t.Errorf("the app's write acted for %q", acting)
+	}
+	if connected.Status != acceleration.ConnectionStatusConnected {
+		t.Errorf("the connection came back as %+v", connected)
+	}
+	return backend.body(t, "PUT", path)
+}
+
+// Catches a bearer token sent under another scheme's value names.
+func TestABearerTokenIsSentAsToken(t *testing.T) {
+	sent := sentForScheme(t, "bearer", BearerToken{Token: "token-1"})
+
+	if want := map[string]any{"expected_revision": float64(1), "values": map[string]any{"token": "token-1"}}; !reflect.DeepEqual(sent, want) {
+		t.Errorf("the write sent %v", sent)
+	}
+}
+
+// Catches an API key sent without its header, or under another scheme's value names.
+func TestAnAPIKeyIsSentWithItsHeader(t *testing.T) {
+	sent := sentForScheme(t, "api_key", APIKeyCredentials{Key: "key-1", Header: "X-Api-Key"})
+
+	want := map[string]any{"expected_revision": float64(1), "values": map[string]any{"api_key": "key-1", "header": "X-Api-Key"}}
+	if !reflect.DeepEqual(sent, want) {
+		t.Errorf("the write sent %v", sent)
+	}
+}
+
+// Catches nil credentials that panic or send values. The none scheme refuses values.
+func TestNilCredentialsSendNoValues(t *testing.T) {
+	sent := sentForScheme(t, "none", nil)
+
+	if want := map[string]any{"expected_revision": float64(1)}; !reflect.DeepEqual(sent, want) {
+		t.Errorf("the write sent %v", sent)
+	}
+}
+
+// Catches a typed nil pointer to credentials that panics or sends values. Plain nil credentials already send none.
+func TestATypedNilCredentialsPointerIsNoCredentials(t *testing.T) {
+	for name, credentials := range map[string]Credentials{
+		"client credentials": (*ClientCredentials)(nil), "bearer token": (*BearerToken)(nil), "api key": (*APIKeyCredentials)(nil),
+	} {
+		t.Run(name, func(t *testing.T) {
+			sent := sentForScheme(t, "none", credentials)
+
+			if want := map[string]any{"expected_revision": float64(1)}; !reflect.DeepEqual(sent, want) {
+				t.Errorf("the write sent %v", sent)
+			}
+		})
+	}
+}
+
+// Catches a pointer to credentials that is dropped as if it were nil.
+func TestAPointerToCredentialsIsSentLikeTheValue(t *testing.T) {
+	sent := sentForScheme(t, "bearer", &BearerToken{Token: "token-2"})
+
+	if want := map[string]any{"expected_revision": float64(1), "values": map[string]any{"token": "token-2"}}; !reflect.DeepEqual(sent, want) {
+		t.Errorf("the write sent %v", sent)
+	}
+}
+
+// Catches credentials that print their secret with fmt (%v, %+v, %#v, %s, %q, %x) as a value, a
+// pointer, in an exported field or in a list, or that log it through slog (text and JSON) as a
+// value, in a list, in a map or in an exported field, while the ID and header stay readable.
+func TestCredentialsNeverPrintTheirSecret(t *testing.T) {
+	const secret = "s3cr3t-value"
+	for name, c := range map[string]struct {
+		credentials Credentials
+		shown       string
+		fields      []string // what slog's text handler writes for the credentials as a value
+	}{
+		"client credentials": {ClientCredentials{ClientID: "client-7", ClientSecret: secret}, "client-7",
+			[]string{"credentials.client_id=client-7", "credentials.client_secret=[redacted]"}},
+		"bearer token": {BearerToken{Token: secret}, "redacted", []string{"credentials.token=[redacted]"}},
+		"api key": {APIKeyCredentials{Key: secret, Header: "X-Key-7"}, "X-Key-7",
+			[]string{"credentials.api_key=[redacted]", "credentials.header=X-Key-7"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			held := reflect.New(reflect.TypeOf(c.credentials))
+			held.Elem().Set(reflect.ValueOf(c.credentials))
+			outputs := map[string]string{}
+			for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%q", "%x"} {
+				outputs[verb] = fmt.Sprintf(verb, c.credentials)
+				outputs["pointer "+verb] = fmt.Sprintf(verb, held.Interface())
+				outputs["nested "+verb] = fmt.Sprintf(verb, struct{ Credentials Credentials }{c.credentials})
+				outputs["list "+verb] = fmt.Sprintf(verb, []Credentials{c.credentials})
+			}
+			for verb, out := range outputs {
+				if strings.Contains(out, secret) || strings.Contains(out, hex.EncodeToString([]byte(secret))) {
+					t.Errorf("%s printed the secret: %s", verb, out)
+				}
+				if !strings.HasSuffix(verb, "%x") && !strings.Contains(out, c.shown) {
+					t.Errorf("%s hid more than the secret: %s", verb, out)
+				}
+			}
+			for _, handler := range []string{"text", "json"} {
+				var logged bytes.Buffer
+				logger := slog.New(slog.NewTextHandler(&logged, nil))
+				if handler == "json" {
+					logger = slog.New(slog.NewJSONHandler(&logged, nil))
+				}
+				logger.Info("saving", "credentials", c.credentials, "pointer", held.Interface())
+				if out := logged.String(); strings.Contains(out, secret) || !strings.Contains(out, c.shown) {
+					t.Errorf("slog %s as a value logged %s", handler, out)
+				}
+				for _, field := range c.fields {
+					if handler == "text" && !strings.Contains(logged.String(), field) {
+						t.Errorf("slog text did not log %s: %s", field, logged.String())
+					}
+				}
+				logged.Reset()
+				logger.Info("saving", "list", []Credentials{c.credentials}, "map", map[string]any{"c": c.credentials},
+					"any", []any{c.credentials}, "nested", struct{ Credentials Credentials }{c.credentials})
+				if strings.Contains(logged.String(), secret) {
+					t.Errorf("slog %s in a list, map or exported field logged the secret: %s", handler, logged.String())
+				}
+			}
+		})
+	}
+}
+
+// Catches a write from a stale read that the router does not refuse with a 409 conflict. The
+// caller must be able to tell that error from other refusals.
+func TestAStaleConnectionIsRefusedUntilItIsReadAgain(t *testing.T) {
+	backend := newRouter(t)
+	connections := backend.client(t).Connections()
+	created, err := connections.Create(t.Context(), ConnectionRequest{Connector: "linear", UserID: "anya", AuthScheme: "bearer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connections.SetCredentials(t.Context(), created, BearerToken{Token: "first"}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = connections.SetCredentials(t.Context(), created, BearerToken{Token: "second"})
+
+	var refused *stream.RouterError
+	if !errors.As(err, &refused) || refused.Status != http.StatusConflict || refused.Code != "conflict" {
+		t.Fatalf("a stale write answered %v", err)
+	}
+	read, err := connections.Get(t.Context(), *created.Id, ConnectionOptions{UserID: "anya"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connections.SetCredentials(t.Context(), read, BearerToken{Token: "second"}); err != nil {
+		t.Errorf("the write after a new read answered %v", err)
+	}
+}
+
+// Catches credentials of another scheme, or a write to a deleted connection, that return a
+// connection instead of the router's error.
+func TestCredentialsTheRouterRefusesAreItsError(t *testing.T) {
+	backend := newRouter(t)
+	connections := backend.client(t).Connections()
+	created, err := connections.Create(t.Context(), ConnectionRequest{Connector: "salesforce", AuthScheme: "oauth2_client_credentials"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, wrongScheme := connections.SetCredentials(t.Context(), created, BearerToken{Token: "token-1"})
+	if err := connections.Delete(t.Context(), *created.Id, ConnectionOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	_, deleted := connections.SetCredentials(t.Context(), created, ClientCredentials{ClientID: "client-1", ClientSecret: "secret-1"})
+
+	var refused *stream.RouterError
+	if !errors.As(wrongScheme, &refused) || refused.Status != http.StatusBadRequest || refused.Code != "invalid_request" {
+		t.Errorf("credentials of another scheme answered %v", wrongScheme)
+	}
+	if !errors.As(deleted, &refused) || refused.Status != http.StatusNotFound || refused.Code != "not_found" {
+		t.Errorf("a deleted connection's write answered %v", deleted)
 	}
 }

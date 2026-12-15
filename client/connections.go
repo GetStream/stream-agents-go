@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"reflect"
 
 	"github.com/GetStream/stream-agents-go/acceleration"
 )
@@ -35,6 +37,117 @@ type ConnectionRequest struct {
 	Label string
 	// UserID is the app's user the connection is for. Empty is the app's own.
 	UserID string
+	// AuthScheme is how the connection signs in at the provider, one of the connector's schemes,
+	// such as oauth2_client_credentials. Empty is the connector's default scheme. A connector
+	// with several schemes, such as salesforce, may have none: then name one.
+	AuthScheme string
+	// Inputs are values for the connector's inputs, such as {"environment": "sandbox"} for
+	// salesforce. An optional input left out is not sent. An input left out that is not optional
+	// gets its default value; one with no default must be set.
+	Inputs map[string]string
+}
+
+// Credentials are what SetCredentials stores for a connection: ClientCredentials, a BearerToken
+// or APIKeyCredentials, matching the connection's auth scheme.
+type Credentials interface {
+	values() map[string]string
+}
+
+// redacted stands for a secret where credentials are printed or logged.
+const redacted = "[redacted]"
+
+// The names of the values the router stores, which are also the keys of a log record.
+const (
+	keyClientID     = "client_id"
+	keyClientSecret = "client_secret"
+	keyToken        = "token"
+	keyAPIKey       = "api_key"
+	keyHeader       = "header"
+)
+
+// isNil is true for nil credentials and for a nil pointer to one, which both mean no values.
+func isNil(credentials Credentials) bool {
+	if credentials == nil {
+		return true
+	}
+	v := reflect.ValueOf(credentials)
+	return v.Kind() == reflect.Pointer && v.IsNil()
+}
+
+// ClientCredentials are an OAuth client's ID and secret, for an oauth2_client_credentials
+// connection such as salesforce. The router gets a token with them when they are stored.
+type ClientCredentials struct {
+	ClientID     string
+	ClientSecret string `json:"-"`
+}
+
+func (c ClientCredentials) values() map[string]string {
+	return map[string]string{keyClientID: c.ClientID, keyClientSecret: c.ClientSecret}
+}
+
+// String hides the secret when fmt prints the credentials with %v, %+v, %#v, %s, %q or %x, as a
+// value, a pointer, a list element or an exported field. The secret still shows with %d or %t, and
+// in an unexported field. The json tag keeps it out of JSON, which is how slog's JSON handler
+// writes a list or map.
+func (c ClientCredentials) String() string {
+	return fmt.Sprintf("ClientCredentials{ClientID: %s, ClientSecret: %s}", c.ClientID, redacted)
+}
+
+// GoString is String for %#v.
+func (c ClientCredentials) GoString() string { return c.String() }
+
+// LogValue hides the secret in a log record.
+func (c ClientCredentials) LogValue() slog.Value {
+	return slog.GroupValue(slog.String(keyClientID, c.ClientID), slog.String(keyClientSecret, redacted))
+}
+
+// BearerToken is the token of a bearer connection.
+type BearerToken struct {
+	Token string `json:"-"`
+}
+
+func (b BearerToken) values() map[string]string {
+	return map[string]string{keyToken: b.Token}
+}
+
+// String hides the token when fmt prints it with %v, %+v, %#v, %s, %q or %x, as a value, a pointer,
+// a list element or an exported field. The token still shows with %d or %t, and in an unexported
+// field. The json tag keeps it out of JSON, which is how slog's JSON handler writes a list or map.
+func (b BearerToken) String() string { return "BearerToken{Token: " + redacted + "}" }
+
+// GoString is String for %#v.
+func (b BearerToken) GoString() string { return b.String() }
+
+// LogValue hides the token in a log record.
+func (b BearerToken) LogValue() slog.Value {
+	return slog.GroupValue(slog.String(keyToken, redacted))
+}
+
+// APIKeyCredentials are the key of an api_key connection, and the HTTP header the provider
+// reads it from.
+type APIKeyCredentials struct {
+	Key    string `json:"-"`
+	Header string
+}
+
+func (k APIKeyCredentials) values() map[string]string {
+	return map[string]string{keyAPIKey: k.Key, keyHeader: k.Header}
+}
+
+// String hides the key when fmt prints the credentials with %v, %+v, %#v, %s, %q or %x, as a value,
+// a pointer, a list element or an exported field. The key still shows with %d or %t, and in an
+// unexported field. The json tag keeps it out of JSON, which is how slog's JSON handler writes a
+// list or map.
+func (k APIKeyCredentials) String() string {
+	return fmt.Sprintf("APIKeyCredentials{Key: %s, Header: %s}", redacted, k.Header)
+}
+
+// GoString is String for %#v.
+func (k APIKeyCredentials) GoString() string { return k.String() }
+
+// LogValue hides the key in a log record.
+func (k APIKeyCredentials) LogValue() slog.Value {
+	return slog.GroupValue(slog.String(keyAPIKey, redacted), slog.String(keyHeader, k.Header))
 }
 
 // ConnectionOptions is whose connection Get and Delete reach.
@@ -73,9 +186,15 @@ func (c *Connections) Create(ctx context.Context, request ConnectionRequest) (ac
 		return acceleration.Connection{}, err
 	}
 	what := "creating a connection to " + request.Connector
-	created, err := api.CreateConnectionWithResponse(ctx, acceleration.ConnectionRequest{
+	sent := acceleration.ConnectionRequest{
 		ConnectorId: request.Connector, Label: pointer(request.Label), Owner: owner,
-	})
+		AuthScheme: pointer(request.AuthScheme),
+	}
+	if len(request.Inputs) > 0 {
+		inputs := request.Inputs
+		sent.Inputs = &inputs
+	}
+	created, err := api.CreateConnectionWithResponse(ctx, sent)
 	if err != nil {
 		return acceleration.Connection{}, fmt.Errorf("client: %s: %w", what, err)
 	}
@@ -106,6 +225,40 @@ func (c *Connections) Authorize(ctx context.Context, id string, options Authoriz
 		return acceleration.Authorization{}, failure(what, started.HTTPResponse, started.Body)
 	}
 	return *started.JSON201, nil
+}
+
+// SetCredentials stores credentials for a connection that Create, Get or List returned, and
+// connects it. It acts for the connection's owner. Pass nil for a connection with the none scheme.
+// A 409 means the connection changed since you read it: read it again with Get and retry. It
+// also means the connector no longer takes the connection's owner type, which a retry does not fix.
+// A 400 is the router's refusal: its message says the cause.
+func (c *Connections) SetCredentials(ctx context.Context, connection acceleration.Connection, credentials Credentials) (acceleration.Connection, error) {
+	if connection.Id == nil || connection.Revision == nil {
+		return acceleration.Connection{}, errors.New("client: SetCredentials needs the connection's id and revision: " +
+			"pass the connection that Create, Get or List returned")
+	}
+	var userID string
+	if connection.Owner.UserId != nil {
+		userID = *connection.Owner.UserId
+	}
+	api, err := c.reach(*connection.Id, userID)
+	if err != nil {
+		return acceleration.Connection{}, err
+	}
+	sent := acceleration.ConnectionCredentials{ExpectedRevision: *connection.Revision}
+	if !isNil(credentials) {
+		values := credentials.values()
+		sent.Values = &values
+	}
+	what := "setting the credentials of the connection " + *connection.Id
+	saved, err := api.PutConnectionCredentialsWithResponse(ctx, *connection.Id, sent)
+	if err != nil {
+		return acceleration.Connection{}, fmt.Errorf("client: %s: %w", what, err)
+	}
+	if saved.JSON200 == nil {
+		return acceleration.Connection{}, failure(what, saved.HTTPResponse, saved.Body)
+	}
+	return *saved.JSON200, nil
 }
 
 // Get is one connection of options.UserID's, or of the app's when it is empty. Another user's is
