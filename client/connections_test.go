@@ -866,7 +866,7 @@ func TestNilCredentialsSendNoValues(t *testing.T) {
 	}
 }
 
-// Catches a typed nil pointer to credentials that panics or sends values, as nil credentials do not.
+// Catches a typed nil pointer to credentials that panics or sends values. Plain nil credentials already send none.
 func TestATypedNilCredentialsPointerIsNoCredentials(t *testing.T) {
 	for name, credentials := range map[string]Credentials{
 		"client credentials": (*ClientCredentials)(nil), "bearer token": (*BearerToken)(nil), "api key": (*APIKeyCredentials)(nil),
@@ -890,8 +890,8 @@ func TestAPointerToCredentialsIsSentLikeTheValue(t *testing.T) {
 	}
 }
 
-// Catches credentials that print or log their secret under any verb, as a value or a pointer,
-// alone or inside another value, while the ID and header stay readable.
+// Catches credentials that print their secret with fmt as a value, a pointer, in an exported field
+// or in a list, or that log it through slog as a value, while the ID and header stay readable.
 func TestCredentialsNeverPrintTheirSecret(t *testing.T) {
 	const secret = "s3cr3t-value"
 	for name, c := range map[string]struct {

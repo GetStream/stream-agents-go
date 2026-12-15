@@ -75,7 +75,8 @@ func (c ClientCredentials) values() map[string]string {
 	return map[string]string{"client_id": c.ClientID, "client_secret": c.ClientSecret}
 }
 
-// String hides the secret, so printing or logging the credentials does not leak it.
+// String hides the secret when fmt prints the credentials as a value, a pointer or a list element.
+// Inside another struct the secret still shows: fmt prints an unexported field, and slog's JSON handler writes an exported one.
 func (c ClientCredentials) String() string {
 	return fmt.Sprintf("ClientCredentials{ClientID: %s, ClientSecret: %s}", c.ClientID, redacted)
 }
@@ -97,7 +98,8 @@ func (b BearerToken) values() map[string]string {
 	return map[string]string{"token": b.Token}
 }
 
-// String hides the token, so printing or logging it does not leak it.
+// String hides the token when fmt prints it as a value, a pointer or a list element.
+// Inside another struct the token still shows: fmt prints an unexported field, and slog's JSON handler writes an exported one.
 func (b BearerToken) String() string { return "BearerToken{Token: " + redacted + "}" }
 
 // GoString is String for %#v.
@@ -119,7 +121,8 @@ func (k APIKeyCredentials) values() map[string]string {
 	return map[string]string{"api_key": k.Key, "header": k.Header}
 }
 
-// String hides the key, so printing or logging the credentials does not leak it.
+// String hides the key when fmt prints the credentials as a value, a pointer or a list element.
+// Inside another struct the key still shows: fmt prints an unexported field, and slog's JSON handler writes an exported one.
 func (k APIKeyCredentials) String() string {
 	return fmt.Sprintf("APIKeyCredentials{Key: %s, Header: %s}", redacted, k.Header)
 }
