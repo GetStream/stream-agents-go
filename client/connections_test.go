@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -70,11 +71,14 @@ func (r *router) serveConnections(mux *http.ServeMux) {
 			return
 		}
 		connectorID, _ := sent["connector_id"].(string)
+		scheme, _ := sent["auth_scheme"].(string)
 		created := acceleration.Connection{
 			Id:          ptr(fmt.Sprintf("connection-%d", len(r.connections)+1)),
 			ConnectorId: connectorID,
+			AuthScheme:  cmp.Or(scheme, "oauth2_code"),
 			Owner:       acceleration.ConnectionOwner{Type: acceleration.ConnectionOwnerType(owner["type"].(string))},
 			Status:      acceleration.ConnectionStatusPending,
+			Revision:    ptr(int64(1)),
 		}
 		if named {
 			created.Owner.UserId = &userID
@@ -140,6 +144,33 @@ func (r *router) serveConnections(mux *http.ServeMux) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
+	mux.HandleFunc("PUT /v1/agents/connections/{id}/credentials", func(w http.ResponseWriter, request *http.Request) {
+		r.record(request)
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		at := r.reachable(request)
+		if at < 0 {
+			connectionNotFound(w)
+			return
+		}
+		sent := r.bodies[request.Method+" "+request.URL.Path]
+		connection := &r.connections[at]
+		if sent["expected_revision"] != float64(*connection.Revision) {
+			answer(w, http.StatusConflict, acceleration.ErrorResponse{Error: acceleration.ErrorDetail{
+				Type: "conflict", Code: "conflict", Message: "the revision of the connection is different from expected_revision",
+			}})
+			return
+		}
+		values, _ := sent["values"].(map[string]any)
+		if !slices.Equal(slices.Sorted(maps.Keys(values)), schemeValues[connection.AuthScheme]) {
+			refuseConnection(w, "the values do not match the auth_scheme of the connection")
+			return
+		}
+		connection.Status = acceleration.ConnectionStatusConnected
+		connection.Revision = ptr(*connection.Revision + 1)
+		answer(w, http.StatusOK, *connection)
+	})
+
 	mux.HandleFunc("POST /v1/agents/connections/{id}/authorizations", func(w http.ResponseWriter, request *http.Request) {
 		r.record(request)
 		r.mu.Lock()
@@ -157,6 +188,15 @@ func (r *router) serveConnections(mux *http.ServeMux) {
 			ExpiresAt:    pinnedAt.Add(10 * time.Minute),
 		})
 	})
+}
+
+// schemeValues are the names of the values each auth scheme takes, sorted, as the router reads
+// them on a credentials write.
+var schemeValues = map[string][]string{
+	"oauth2_client_credentials": {"client_id", "client_secret"},
+	"bearer":                    {"token"},
+	"api_key":                   {"api_key", "header"},
+	"none":                      nil,
 }
 
 // reachable is the index of the connection a request names, if the request may reach it, and
@@ -423,6 +463,13 @@ func TestAConnectionWithNoIDIsRefusedBeforeTheRouter(t *testing.T) {
 	if err := connections.Delete(t.Context(), "", ConnectionOptions{UserID: "anya"}); err == nil {
 		t.Error("a connection with no id was deleted")
 	}
+	for _, connection := range []acceleration.Connection{
+		{}, {Id: ptr("")}, {Id: ptr(""), Revision: ptr(int64(1))}, {Id: ptr("connection-1")},
+	} {
+		if _, err := connections.SetCredentials(t.Context(), connection, BearerToken{Token: "token-1"}); err == nil {
+			t.Errorf("credentials were set for %+v", connection)
+		}
+	}
 	if got := arrived.Load(); got != 0 {
 		t.Errorf("the router was asked %d times", got)
 	}
@@ -451,7 +498,10 @@ func TestAConnectionRefusalIsTheRoutersError(t *testing.T) {
 		_, read := connections.Get(ctx, "connection-1", ConnectionOptions{UserID: "anya"})
 		_, listed := connections.List(ctx, ConnectionFilter{UserID: "anya"})
 		deleted := connections.Delete(ctx, "connection-1", ConnectionOptions{UserID: "anya"})
-		for name, err := range map[string]error{"create": created, "authorize": authorized, "get": read, "list": listed, "delete": deleted} {
+		_, saved := connections.SetCredentials(ctx, acceleration.Connection{Id: ptr("connection-1"), Revision: ptr(int64(1))}, nil)
+		for name, err := range map[string]error{
+			"create": created, "authorize": authorized, "get": read, "list": listed, "delete": deleted, "set credentials": saved,
+		} {
 			var refused *stream.RouterError
 			switch {
 			case ctx == cancelled && !errors.Is(err, context.Canceled):
@@ -549,6 +599,12 @@ func connectionCalls(connections *Connections) map[string]func() error {
 		},
 		"delete": func() error {
 			return connections.Delete(context.Background(), "c-1", ConnectionOptions{UserID: "alice"})
+		},
+		"set credentials": func() error {
+			return call(connections.SetCredentials(context.Background(), acceleration.Connection{
+				Id: ptr("c-1"), Revision: ptr(int64(1)),
+				Owner: acceleration.ConnectionOwner{Type: acceleration.ConnectionOwnerTypeUser, UserId: ptr("alice")},
+			}, BearerToken{Token: "token-1"}))
 		},
 	}
 }
@@ -713,5 +769,150 @@ func TestABackendBuiltForAUserNamingNoUserSendsWhatItAlwaysDid(t *testing.T) {
 
 	if claims := claimsHeard(t, backend, "secret"); !reflect.DeepEqual(claims, []jwt.MapClaims{{"kind": "authenticated", "user_id": "ada"}}) {
 		t.Errorf("the list carried %v", claims)
+	}
+}
+
+// Catches a create that drops the auth scheme or the inputs, or a credentials write that sends
+// other values, another revision, or acts for another user than the connection's owner.
+func TestClientCredentialsConnectASalesforceConnection(t *testing.T) {
+	backend := newRouter(t)
+	connections := backend.client(t).Connections()
+
+	created, err := connections.Create(t.Context(), ConnectionRequest{
+		Connector: "salesforce", UserID: "anya",
+		AuthScheme: "oauth2_client_credentials", Inputs: map[string]string{"environment": "sandbox"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{
+		"connector_id": "salesforce", "auth_scheme": "oauth2_client_credentials",
+		"inputs": map[string]any{"environment": "sandbox"}, "owner": map[string]any{"type": "user", "user_id": "anya"},
+	}
+	if sent := backend.body(t, "POST", "/v1/agents/connections"); !reflect.DeepEqual(sent, want) {
+		t.Errorf("the create sent %v", sent)
+	}
+
+	connected, err := connections.SetCredentials(t.Context(), created,
+		ClientCredentials{ClientID: "client-1", ClientSecret: "secret-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	path := "/v1/agents/connections/" + *created.Id + "/credentials"
+	want = map[string]any{"expected_revision": float64(1), "values": map[string]any{"client_id": "client-1", "client_secret": "secret-1"}}
+	if sent := backend.body(t, "PUT", path); !reflect.DeepEqual(sent, want) {
+		t.Errorf("the credentials write sent %v", sent)
+	}
+	if acting := backend.actingFor("PUT", path); !slices.Equal(acting, []string{"anya"}) {
+		t.Errorf("the credentials write acted for %q", acting)
+	}
+	if connected.Status != acceleration.ConnectionStatusConnected || *connected.Revision != 2 || *connected.Id != *created.Id {
+		t.Errorf("the connection came back as %+v", connected)
+	}
+}
+
+// sentForScheme sets credentials on a new app connection of scheme, and is the body of the write,
+// failing the test if the write acted for a user or did not connect.
+func sentForScheme(t *testing.T, scheme string, credentials Credentials) map[string]any {
+	t.Helper()
+	backend := newRouter(t)
+	connections := backend.client(t).Connections()
+	created, err := connections.Create(t.Context(), ConnectionRequest{Connector: "custom", AuthScheme: scheme})
+	if err != nil {
+		t.Fatal(err)
+	}
+	connected, err := connections.SetCredentials(t.Context(), created, credentials)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/v1/agents/connections/" + *created.Id + "/credentials"
+	if acting := backend.actingFor("PUT", path); !slices.Equal(acting, []string{""}) {
+		t.Errorf("the app's write acted for %q", acting)
+	}
+	if connected.Status != acceleration.ConnectionStatusConnected {
+		t.Errorf("the connection came back as %+v", connected)
+	}
+	return backend.body(t, "PUT", path)
+}
+
+// Catches a bearer token sent under another scheme's value names.
+func TestABearerTokenIsSentAsToken(t *testing.T) {
+	sent := sentForScheme(t, "bearer", BearerToken{Token: "token-1"})
+
+	if want := map[string]any{"expected_revision": float64(1), "values": map[string]any{"token": "token-1"}}; !reflect.DeepEqual(sent, want) {
+		t.Errorf("the write sent %v", sent)
+	}
+}
+
+// Catches an API key sent without its header, or under another scheme's value names.
+func TestAnAPIKeyIsSentWithItsHeader(t *testing.T) {
+	sent := sentForScheme(t, "api_key", APIKeyCredentials{Key: "key-1", Header: "X-Api-Key"})
+
+	want := map[string]any{"expected_revision": float64(1), "values": map[string]any{"api_key": "key-1", "header": "X-Api-Key"}}
+	if !reflect.DeepEqual(sent, want) {
+		t.Errorf("the write sent %v", sent)
+	}
+}
+
+// Catches nil credentials that panic or send values, which the none scheme refuses.
+func TestNilCredentialsSendNoValues(t *testing.T) {
+	sent := sentForScheme(t, "none", nil)
+
+	if want := map[string]any{"expected_revision": float64(1)}; !reflect.DeepEqual(sent, want) {
+		t.Errorf("the write sent %v", sent)
+	}
+}
+
+// Catches a write of a connection read before another write that is not refused, or that
+// leaves the caller no way to tell a stale read from other refusals.
+func TestAStaleConnectionIsRefusedUntilItIsReadAgain(t *testing.T) {
+	backend := newRouter(t)
+	connections := backend.client(t).Connections()
+	created, err := connections.Create(t.Context(), ConnectionRequest{Connector: "linear", UserID: "anya", AuthScheme: "bearer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connections.SetCredentials(t.Context(), created, BearerToken{Token: "first"}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = connections.SetCredentials(t.Context(), created, BearerToken{Token: "second"})
+
+	var refused *stream.RouterError
+	if !errors.As(err, &refused) || refused.Status != http.StatusConflict || refused.Code != "conflict" {
+		t.Fatalf("a stale write answered %v", err)
+	}
+	read, err := connections.Get(t.Context(), *created.Id, ConnectionOptions{UserID: "anya"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connections.SetCredentials(t.Context(), read, BearerToken{Token: "second"}); err != nil {
+		t.Errorf("the write after a new read answered %v", err)
+	}
+}
+
+// Catches credentials of another scheme, or a write to a deleted connection, that come back as
+// a connection rather than as the router's refusal.
+func TestCredentialsTheRouterRefusesAreItsError(t *testing.T) {
+	backend := newRouter(t)
+	connections := backend.client(t).Connections()
+	created, err := connections.Create(t.Context(), ConnectionRequest{Connector: "salesforce", AuthScheme: "oauth2_client_credentials"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, wrongScheme := connections.SetCredentials(t.Context(), created, BearerToken{Token: "token-1"})
+	if err := connections.Delete(t.Context(), *created.Id, ConnectionOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	_, deleted := connections.SetCredentials(t.Context(), created, ClientCredentials{ClientID: "client-1", ClientSecret: "secret-1"})
+
+	var refused *stream.RouterError
+	if !errors.As(wrongScheme, &refused) || refused.Status != http.StatusBadRequest || refused.Code != "invalid_request" {
+		t.Errorf("credentials of another scheme answered %v", wrongScheme)
+	}
+	if !errors.As(deleted, &refused) || refused.Status != http.StatusNotFound || refused.Code != "not_found" {
+		t.Errorf("a deleted connection's write answered %v", deleted)
 	}
 }
