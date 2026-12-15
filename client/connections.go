@@ -35,6 +35,48 @@ type ConnectionRequest struct {
 	Label string
 	// UserID is the app's user the connection is for. Empty is the app's own.
 	UserID string
+	// AuthScheme is how the connection signs in at the provider, one of the connector's schemes,
+	// such as oauth2_client_credentials. Empty is the connector's default scheme.
+	AuthScheme string
+	// Inputs are values for the connector's inputs, such as {"environment": "sandbox"} for
+	// salesforce. An input left out has its default value.
+	Inputs map[string]string
+}
+
+// Credentials are what SetCredentials stores for a connection: ClientCredentials, a BearerToken
+// or APIKeyCredentials, matching the connection's auth scheme.
+type Credentials interface {
+	values() map[string]string
+}
+
+// ClientCredentials are an OAuth client's ID and secret, for an oauth2_client_credentials
+// connection such as salesforce. The router gets a token with them when they are stored.
+type ClientCredentials struct {
+	ClientID     string
+	ClientSecret string
+}
+
+func (c ClientCredentials) values() map[string]string {
+	return map[string]string{"client_id": c.ClientID, "client_secret": c.ClientSecret}
+}
+
+// BearerToken is the token of a bearer connection.
+type BearerToken struct {
+	Token string
+}
+
+func (b BearerToken) values() map[string]string {
+	return map[string]string{"token": b.Token}
+}
+
+// APIKeyCredentials are the key of an api_key connection, and the HTTP header the provider reads it from.
+type APIKeyCredentials struct {
+	Key    string
+	Header string
+}
+
+func (k APIKeyCredentials) values() map[string]string {
+	return map[string]string{"api_key": k.Key, "header": k.Header}
 }
 
 // ConnectionOptions is whose connection Get and Delete reach.
@@ -73,9 +115,15 @@ func (c *Connections) Create(ctx context.Context, request ConnectionRequest) (ac
 		return acceleration.Connection{}, err
 	}
 	what := "creating a connection to " + request.Connector
-	created, err := api.CreateConnectionWithResponse(ctx, acceleration.ConnectionRequest{
+	sent := acceleration.ConnectionRequest{
 		ConnectorId: request.Connector, Label: pointer(request.Label), Owner: owner,
-	})
+		AuthScheme: pointer(request.AuthScheme),
+	}
+	if len(request.Inputs) > 0 {
+		inputs := request.Inputs
+		sent.Inputs = &inputs
+	}
+	created, err := api.CreateConnectionWithResponse(ctx, sent)
 	if err != nil {
 		return acceleration.Connection{}, fmt.Errorf("client: %s: %w", what, err)
 	}
@@ -106,6 +154,42 @@ func (c *Connections) Authorize(ctx context.Context, id string, options Authoriz
 		return acceleration.Authorization{}, failure(what, started.HTTPResponse, started.Body)
 	}
 	return *started.JSON201, nil
+}
+
+// SetCredentials stores credentials for a connection that Create, Get or List returned, and
+// connects it. The connection's owner is the user the call acts for. Nil credentials are for a
+// connection with the none scheme.
+//
+// The router refuses with a 409 when the connection changed since it was read: read it again with
+// Get and retry. Credentials the provider refuses, or of another scheme than the connection's,
+// are a 400.
+func (c *Connections) SetCredentials(ctx context.Context, connection acceleration.Connection, credentials Credentials) (acceleration.Connection, error) {
+	if connection.Id == nil || connection.Revision == nil {
+		return acceleration.Connection{}, errors.New("client: SetCredentials needs the connection's id and revision: " +
+			"pass the connection that Create, Get or List returned")
+	}
+	var userID string
+	if connection.Owner.UserId != nil {
+		userID = *connection.Owner.UserId
+	}
+	api, err := c.reach(*connection.Id, userID)
+	if err != nil {
+		return acceleration.Connection{}, err
+	}
+	sent := acceleration.ConnectionCredentials{ExpectedRevision: *connection.Revision}
+	if credentials != nil {
+		values := credentials.values()
+		sent.Values = &values
+	}
+	what := "setting the credentials of the connection " + *connection.Id
+	saved, err := api.PutConnectionCredentialsWithResponse(ctx, *connection.Id, sent)
+	if err != nil {
+		return acceleration.Connection{}, fmt.Errorf("client: %s: %w", what, err)
+	}
+	if saved.JSON200 == nil {
+		return acceleration.Connection{}, failure(what, saved.HTTPResponse, saved.Body)
+	}
+	return *saved.JSON200, nil
 }
 
 // Get is one connection of options.UserID's, or of the app's when it is empty. Another user's is
