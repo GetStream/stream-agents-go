@@ -541,7 +541,10 @@ func TestEveryCallSendsTheUserItNamesAsTheActingUser(t *testing.T) {
 	backend := newRouter(t)
 	connections := backend.client(t).Connections()
 	app := connectFor(t, connections, "github", "")
-	created := connectFor(t, connections, "linear", "alice")
+	created, err := connections.Create(t.Context(), ConnectionRequest{Connector: "linear", UserID: "alice", AuthScheme: "bearer"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	one := "/v1/agents/connections/" + *created.Id
 	if _, err := connections.Authorize(t.Context(), *created.Id, AuthorizeOptions{UserID: "alice"}); err != nil {
 		t.Fatal(err)
@@ -552,10 +555,14 @@ func TestEveryCallSendsTheUserItNamesAsTheActingUser(t *testing.T) {
 	if _, err := connections.List(t.Context(), ConnectionFilter{UserID: "alice"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := connections.Delete(t.Context(), *created.Id, ConnectionOptions{UserID: "alice"}); err != nil {
+	connected, err := connections.SetCredentials(t.Context(), created, BearerToken{Token: "token-1"})
+	if err != nil {
 		t.Fatal(err)
 	}
-	for _, call := range []string{"POST /v1/agents/connections", "POST " + one + "/authorizations", "GET " + one, "GET /v1/agents/connections", "DELETE " + one} {
+	if err := connections.Delete(t.Context(), *connected.Id, ConnectionOptions{UserID: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range []string{"POST /v1/agents/connections", "POST " + one + "/authorizations", "GET " + one, "PUT " + one + "/credentials", "GET /v1/agents/connections", "DELETE " + one} {
 		method, path, _ := strings.Cut(call, " ")
 		want := []string{"alice"}
 		if call == "POST /v1/agents/connections" {
@@ -580,6 +587,35 @@ func TestEveryCallSendsTheUserItNamesAsTheActingUser(t *testing.T) {
 	}
 	if acting := backend.actingFor("GET", "/v1/agents/connections"); !slices.Equal(acting, []string{"alice", ""}) {
 		t.Errorf("the lists acted for %q", acting)
+	}
+}
+
+// Catches a credentials write sent to another connection than the one passed.
+func TestCredentialsGoToTheConnectionPassed(t *testing.T) {
+	backend := newRouter(t)
+	connections := backend.client(t).Connections()
+	first, err := connections.Create(t.Context(), ConnectionRequest{Connector: "linear", UserID: "alice", AuthScheme: "bearer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := connections.Create(t.Context(), ConnectionRequest{Connector: "linear", UserID: "alice", AuthScheme: "bearer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := connections.SetCredentials(t.Context(), second, BearerToken{Token: "token-2"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if acting := backend.actingFor("PUT", "/v1/agents/connections/"+*second.Id+"/credentials"); !slices.Equal(acting, []string{"alice"}) {
+		t.Errorf("the second connection's write acted for %q", acting)
+	}
+	read, err := connections.Get(t.Context(), *first.Id, ConnectionOptions{UserID: "alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.Status != acceleration.ConnectionStatusPending {
+		t.Errorf("the first connection became %s", read.Status)
 	}
 }
 
