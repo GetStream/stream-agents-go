@@ -464,7 +464,7 @@ func TestAConnectionWithNoIDIsRefusedBeforeTheRouter(t *testing.T) {
 		t.Error("a connection with no id was deleted")
 	}
 	for _, connection := range []acceleration.Connection{
-		{}, {Id: ptr("")}, {Id: ptr(""), Revision: ptr(int64(1))}, {Id: ptr("connection-1")},
+		{}, {Revision: ptr(int64(1))}, {Id: ptr("")}, {Id: ptr(""), Revision: ptr(int64(1))}, {Id: ptr("connection-1")},
 	} {
 		if _, err := connections.SetCredentials(t.Context(), connection, BearerToken{Token: "token-1"}); err == nil {
 			t.Errorf("credentials were set for %+v", connection)
