@@ -816,7 +816,8 @@ connection, err = connections.SetCredentials(ctx, connection, client.ClientCrede
 `client.BearerToken` and `client.APIKeyCredentials` work the same way for a `bearer` or
 `api_key` connection. `SetCredentials` sends the revision of the connection you pass. If the
 connection changed since you read it, the router answers with a 409 `*stream.RouterError`:
-read it again with `Get` and retry.
+read it again with `Get` and retry. A 409 also comes when the connector no longer takes the
+connection's owner type, and a retry does not fix that.
 
 ## Layout
 

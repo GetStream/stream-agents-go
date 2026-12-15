@@ -1,12 +1,14 @@
 package client
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -772,8 +774,8 @@ func TestABackendBuiltForAUserNamingNoUserSendsWhatItAlwaysDid(t *testing.T) {
 	}
 }
 
-// Catches a create that drops the auth scheme or the inputs, or a credentials write that sends
-// other values, another revision, or acts for another user than the connection's owner.
+// Catches a create that drops the auth scheme or the inputs. Also catches a credentials write
+// that sends wrong values or another revision, or acts for a user other than the owner.
 func TestClientCredentialsConnectASalesforceConnection(t *testing.T) {
 	backend := newRouter(t)
 	connections := backend.client(t).Connections()
@@ -812,8 +814,8 @@ func TestClientCredentialsConnectASalesforceConnection(t *testing.T) {
 	}
 }
 
-// sentForScheme sets credentials on a new app connection of scheme, and is the body of the write,
-// failing the test if the write acted for a user or did not connect.
+// sentForScheme creates an app connection with scheme, stores credentials on it and returns the
+// JSON body of that write. It fails the test if the write acted for a user or did not connect.
 func sentForScheme(t *testing.T, scheme string, credentials Credentials) map[string]any {
 	t.Helper()
 	backend := newRouter(t)
@@ -855,7 +857,7 @@ func TestAnAPIKeyIsSentWithItsHeader(t *testing.T) {
 	}
 }
 
-// Catches nil credentials that panic or send values, which the none scheme refuses.
+// Catches nil credentials that panic or send values. The none scheme refuses values.
 func TestNilCredentialsSendNoValues(t *testing.T) {
 	sent := sentForScheme(t, "none", nil)
 
@@ -864,8 +866,69 @@ func TestNilCredentialsSendNoValues(t *testing.T) {
 	}
 }
 
-// Catches a write of a connection read before another write that is not refused, or that
-// leaves the caller no way to tell a stale read from other refusals.
+// Catches a typed nil pointer to credentials that panics or sends values, as nil credentials do not.
+func TestATypedNilCredentialsPointerIsNoCredentials(t *testing.T) {
+	for name, credentials := range map[string]Credentials{
+		"client credentials": (*ClientCredentials)(nil), "bearer token": (*BearerToken)(nil), "api key": (*APIKeyCredentials)(nil),
+	} {
+		t.Run(name, func(t *testing.T) {
+			sent := sentForScheme(t, "none", credentials)
+
+			if want := map[string]any{"expected_revision": float64(1)}; !reflect.DeepEqual(sent, want) {
+				t.Errorf("the write sent %v", sent)
+			}
+		})
+	}
+}
+
+// Catches a pointer to credentials that is dropped as if it were nil.
+func TestAPointerToCredentialsIsSentLikeTheValue(t *testing.T) {
+	sent := sentForScheme(t, "bearer", &BearerToken{Token: "token-2"})
+
+	if want := map[string]any{"expected_revision": float64(1), "values": map[string]any{"token": "token-2"}}; !reflect.DeepEqual(sent, want) {
+		t.Errorf("the write sent %v", sent)
+	}
+}
+
+// Catches credentials that print or log their secret under any verb, as a value or a pointer,
+// alone or inside another value, while the ID and header stay readable.
+func TestCredentialsNeverPrintTheirSecret(t *testing.T) {
+	const secret = "s3cr3t-value"
+	for name, c := range map[string]struct {
+		credentials Credentials
+		shown       string
+	}{
+		"client credentials": {ClientCredentials{ClientID: "client-7", ClientSecret: secret}, "client-7"},
+		"bearer token":       {BearerToken{Token: secret}, "redacted"},
+		"api key":            {APIKeyCredentials{Key: secret, Header: "X-Key-7"}, "X-Key-7"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var logged bytes.Buffer
+			slog.New(slog.NewTextHandler(&logged, nil)).Info("saving", "credentials", c.credentials)
+			slog.New(slog.NewJSONHandler(&logged, nil)).Info("saving", "credentials", c.credentials)
+			outputs := map[string]string{"slog": logged.String()}
+			held := reflect.New(reflect.TypeOf(c.credentials))
+			held.Elem().Set(reflect.ValueOf(c.credentials))
+			for _, verb := range []string{"%v", "%+v", "%#v", "%s"} {
+				outputs[verb] = fmt.Sprintf(verb, c.credentials)
+				outputs["pointer "+verb] = fmt.Sprintf(verb, held.Interface())
+				outputs["nested "+verb] = fmt.Sprintf(verb, struct{ Credentials Credentials }{c.credentials})
+				outputs["list "+verb] = fmt.Sprintf(verb, []Credentials{c.credentials})
+			}
+			for verb, out := range outputs {
+				if strings.Contains(out, secret) {
+					t.Errorf("%s printed the secret: %s", verb, out)
+				}
+				if !strings.Contains(out, c.shown) {
+					t.Errorf("%s hid more than the secret: %s", verb, out)
+				}
+			}
+		})
+	}
+}
+
+// Catches a write from a stale read that the router does not refuse with a 409 conflict. The
+// caller must be able to tell that error from other refusals.
 func TestAStaleConnectionIsRefusedUntilItIsReadAgain(t *testing.T) {
 	backend := newRouter(t)
 	connections := backend.client(t).Connections()
@@ -892,8 +955,8 @@ func TestAStaleConnectionIsRefusedUntilItIsReadAgain(t *testing.T) {
 	}
 }
 
-// Catches credentials of another scheme, or a write to a deleted connection, that come back as
-// a connection rather than as the router's refusal.
+// Catches credentials of another scheme, or a write to a deleted connection, that return a
+// connection instead of the router's error.
 func TestCredentialsTheRouterRefusesAreItsError(t *testing.T) {
 	backend := newRouter(t)
 	connections := backend.client(t).Connections()

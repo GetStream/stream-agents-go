@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"reflect"
 
 	"github.com/GetStream/stream-agents-go/acceleration"
 )
@@ -36,10 +38,11 @@ type ConnectionRequest struct {
 	// UserID is the app's user the connection is for. Empty is the app's own.
 	UserID string
 	// AuthScheme is how the connection signs in at the provider, one of the connector's schemes,
-	// such as oauth2_client_credentials. Empty is the connector's default scheme.
+	// such as oauth2_client_credentials. Empty is the connector's default scheme. A connector
+	// with several schemes, such as salesforce, may have none: then name one.
 	AuthScheme string
 	// Inputs are values for the connector's inputs, such as {"environment": "sandbox"} for
-	// salesforce. An input left out has its default value.
+	// salesforce. An input left out has its default value; one with no default must be set.
 	Inputs map[string]string
 }
 
@@ -47,6 +50,18 @@ type ConnectionRequest struct {
 // or APIKeyCredentials, matching the connection's auth scheme.
 type Credentials interface {
 	values() map[string]string
+}
+
+// redacted stands for a secret where credentials are printed or logged.
+const redacted = "[redacted]"
+
+// isNil is true for nil credentials and for a nil pointer to one, which both mean no values.
+func isNil(credentials Credentials) bool {
+	if credentials == nil {
+		return true
+	}
+	v := reflect.ValueOf(credentials)
+	return v.Kind() == reflect.Pointer && v.IsNil()
 }
 
 // ClientCredentials are an OAuth client's ID and secret, for an oauth2_client_credentials
@@ -60,6 +75,19 @@ func (c ClientCredentials) values() map[string]string {
 	return map[string]string{"client_id": c.ClientID, "client_secret": c.ClientSecret}
 }
 
+// String hides the secret, so printing or logging the credentials does not leak it.
+func (c ClientCredentials) String() string {
+	return fmt.Sprintf("ClientCredentials{ClientID: %s, ClientSecret: %s}", c.ClientID, redacted)
+}
+
+// GoString is String for %#v.
+func (c ClientCredentials) GoString() string { return c.String() }
+
+// LogValue hides the secret in a log record.
+func (c ClientCredentials) LogValue() slog.Value {
+	return slog.GroupValue(slog.String("client_id", c.ClientID), slog.String("client_secret", redacted))
+}
+
 // BearerToken is the token of a bearer connection.
 type BearerToken struct {
 	Token string
@@ -67,6 +95,17 @@ type BearerToken struct {
 
 func (b BearerToken) values() map[string]string {
 	return map[string]string{"token": b.Token}
+}
+
+// String hides the token, so printing or logging it does not leak it.
+func (b BearerToken) String() string { return "BearerToken{Token: " + redacted + "}" }
+
+// GoString is String for %#v.
+func (b BearerToken) GoString() string { return b.String() }
+
+// LogValue hides the token in a log record.
+func (b BearerToken) LogValue() slog.Value {
+	return slog.GroupValue(slog.String("token", redacted))
 }
 
 // APIKeyCredentials are the key of an api_key connection, and the HTTP header the provider
@@ -78,6 +117,19 @@ type APIKeyCredentials struct {
 
 func (k APIKeyCredentials) values() map[string]string {
 	return map[string]string{"api_key": k.Key, "header": k.Header}
+}
+
+// String hides the key, so printing or logging the credentials does not leak it.
+func (k APIKeyCredentials) String() string {
+	return fmt.Sprintf("APIKeyCredentials{Key: %s, Header: %s}", redacted, k.Header)
+}
+
+// GoString is String for %#v.
+func (k APIKeyCredentials) GoString() string { return k.String() }
+
+// LogValue hides the key in a log record.
+func (k APIKeyCredentials) LogValue() slog.Value {
+	return slog.GroupValue(slog.String("api_key", redacted), slog.String("header", k.Header))
 }
 
 // ConnectionOptions is whose connection Get and Delete reach.
@@ -158,12 +210,10 @@ func (c *Connections) Authorize(ctx context.Context, id string, options Authoriz
 }
 
 // SetCredentials stores credentials for a connection that Create, Get or List returned, and
-// connects it. The connection's owner is the user the call acts for. Nil credentials are for a
-// connection with the none scheme.
-//
-// The router refuses with a 409 when the connection changed since it was read: read it again with
-// Get and retry. Credentials the provider refuses, or of another scheme than the connection's,
-// are a 400.
+// connects it. It acts for the connection's owner. Pass nil for a connection with the none scheme.
+// A 409 means the connection changed since you read it: read it again with Get and retry. It
+// also means the connector no longer takes the connection's owner type, which a retry does not fix.
+// A 400 means the credentials do not fit the connection's scheme, or the provider refused them.
 func (c *Connections) SetCredentials(ctx context.Context, connection acceleration.Connection, credentials Credentials) (acceleration.Connection, error) {
 	if connection.Id == nil || connection.Revision == nil {
 		return acceleration.Connection{}, errors.New("client: SetCredentials needs the connection's id and revision: " +
@@ -178,7 +228,7 @@ func (c *Connections) SetCredentials(ctx context.Context, connection acceleratio
 		return acceleration.Connection{}, err
 	}
 	sent := acceleration.ConnectionCredentials{ExpectedRevision: *connection.Revision}
-	if credentials != nil {
+	if !isNil(credentials) {
 		values := credentials.values()
 		sent.Values = &values
 	}
