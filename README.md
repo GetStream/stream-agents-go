@@ -798,9 +798,9 @@ An app's connection is reached by every call of a backend, one naming a user inc
 `List` with a `UserID` lists only that user's. Leave the user empty for the app's own
 connection, which any of its agents may be bound to.
 
-Some connections sign in with credentials instead of a consent. For Salesforce, create the
-connection with the `oauth2_client_credentials` scheme and store your connected app's client
-ID and secret. The router gets a token with them right away and connects the connection:
+Some connections sign in with credentials instead of a user's consent. For Salesforce, create the
+connection with the `oauth2_client_credentials` scheme and store your connected app's client ID
+and secret. The router uses them to get a token at once, and the connection's status becomes `connected`:
 
 ```go
 connection, err := connections.Create(ctx, client.ConnectionRequest{
