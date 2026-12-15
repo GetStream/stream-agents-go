@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"errors"
+	"iter"
 	"strings"
 	"sync"
 
@@ -53,80 +54,61 @@ func (r *AgentResponse) Text(ctx context.Context) (string, error) {
 	return final.Text, nil
 }
 
-// TextStream yields chunks until the response settles. Cancel the context if you stop early.
-type TextStream struct{ responseStream[string] }
-
-// Chunks yields text as it arrives. Read Err after the channel closes.
-func (s *TextStream) Chunks() <-chan string { return s.out }
-
-// EventStream yields events until the response settles. Cancel the context if you stop early.
-type EventStream struct{ responseStream[stream.Event] }
-
-// Events yields the events in socket order. Read Err after the channel closes.
-func (s *EventStream) Events() <-chan stream.Event { return s.out }
-
-// Events follows this answer from its first event, independently of Session.Events.
-func (r *AgentResponse) Events(ctx context.Context) *EventStream {
-	s := &EventStream{}
-	s.start(ctx, r.watcher, func(event stream.Event) (stream.Event, bool) { return event, true })
-	return s
+// Events yields this answer's events from its first event, independently of Session.Events.
+// Stop iterating with break at any time; the turn keeps running.
+func (r *AgentResponse) Events(ctx context.Context) iter.Seq2[stream.Event, error] {
+	return streamSeq(ctx, r.watcher, func(event stream.Event) (stream.Event, bool) { return event, true })
 }
 
-// TextStream yields deltas, or the final text of a step if it had no deltas.
+// Stream yields text deltas, or the final text of a step if it had no deltas.
+// Stop iterating with break at any time; the turn keeps running.
 // For replacements use Events, which also carries the Replace flag.
-func (r *AgentResponse) TextStream(ctx context.Context) *TextStream {
-	s := &TextStream{}
-	sent := false
-	s.start(ctx, r.watcher, func(event stream.Event) (string, bool) {
-		switch event.Kind {
-		case "response_delta":
-			if event.Text != "" {
-				sent = true
-				return event.Text, true
+func (r *AgentResponse) Stream(ctx context.Context) iter.Seq2[string, error] {
+	return func(yield func(string, error) bool) {
+		sent := false
+		streamSeq(ctx, r.watcher, func(event stream.Event) (string, bool) {
+			switch event.Kind {
+			case "response_delta":
+				if event.Text != "" {
+					sent = true
+					return event.Text, true
+				}
+			case "responded":
+				keep := !sent && event.Text != ""
+				sent = false
+				return event.Text, keep
 			}
-		case "responded":
-			yield := !sent && event.Text != ""
-			sent = false
-			return event.Text, yield
-		}
-		return "", false
-	})
-	return s
-}
-
-type responseStream[T any] struct {
-	out    chan T
-	failed error
-}
-
-// Err reports why the stream stopped early, or nil after a normal end.
-func (s *responseStream[T]) Err() error { return s.failed }
-
-func (s *responseStream[T]) start(ctx context.Context, w *turnWatcher, project func(stream.Event) (T, bool)) {
-	s.out = make(chan T)
-	if w == nil {
-		s.failed = ErrUnwatchedSession
-		close(s.out)
-		return
+			return "", false
+		})(yield)
 	}
-	go func() {
-		defer close(s.out)
+}
+
+func streamSeq[T any](
+	ctx context.Context,
+	w *turnWatcher,
+	project func(stream.Event) (T, bool),
+) iter.Seq2[T, error] {
+	return func(yield func(T, error) bool) {
+		var zero T
+		if w == nil {
+			yield(zero, ErrUnwatchedSession)
+			return
+		}
 		for index := 0; ; index++ {
 			event, ok, err := w.next(ctx, index)
 			if !ok {
-				s.failed = err
+				if err != nil {
+					yield(zero, err)
+				}
 				return
 			}
-			if value, yield := project(event); yield {
-				select {
-				case s.out <- value:
-				case <-ctx.Done():
-					s.failed = ctx.Err()
+			if value, keep := project(event); keep {
+				if !yield(value, nil) {
 					return
 				}
 			}
 		}
-	}()
+	}
 }
 
 // Keep replay bounded even if the caller uses only Wait, or never reads the handle.

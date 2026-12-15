@@ -168,7 +168,7 @@ func (i *Items) All(ctx context.Context) ([]acceleration.AgentResponseItem, erro
 //
 // Create returns as soon as the agent has started answering rather than when it has finished,
 // because a model takes seconds and a request that waited them out would time out on anything
-// worth asking. On a live Session, Wait and Text wait for the full reply, TextStream
+// worth asking. On a live Session, Wait and Text wait for the full reply, Stream
 // streams text chunks and Events streams the turn's events. Items reads what was recorded.
 // Ask one question at a time: socket turn IDs are not response IDs.
 type AgentResponse struct {
