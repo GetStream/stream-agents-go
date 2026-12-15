@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"iter"
 	"strings"
 	"testing"
 	"time"
@@ -49,38 +50,49 @@ func (s *ResponseHelperSuite) send(frame stream.Frame) {
 
 func (s *ResponseHelperSuite) TestTextAndEventsStreamBeforeSettlementAndLeaveTheSessionEventsIntact() {
 	response := s.ask()
-	text := response.TextStream(s.ctx)
-	events := response.Events(s.ctx)
+	nextChunk, stopChunks := iter.Pull2(response.Stream(s.ctx))
+	defer stopChunks()
+	nextEvent, stopEvents := iter.Pull2(response.Events(s.ctx))
+	defer stopEvents()
+
 	s.send(stream.Frame{"type": "response_delta", "text": "Checking"})
-	select {
-	case chunk := <-text.Chunks():
-		s.Equal("Checking", chunk)
-	case <-s.ctx.Done():
-		s.T().Fatal(s.ctx.Err())
-	}
-	select {
-	case event := <-events.Events():
-		s.Equal("Checking", event.Text)
-	case <-s.ctx.Done():
-		s.T().Fatal(s.ctx.Err())
-	}
+	chunk, err, ok := nextChunk()
+	s.Require().True(ok)
+	s.Require().NoError(err)
+	s.Equal("Checking", chunk)
+
+	event, err, ok := nextEvent()
+	s.Require().True(ok)
+	s.Require().NoError(err)
+	s.Equal("Checking", event.Text)
+
 	s.send(stream.Frame{"type": "responded", "text": "Checking prices.", "pending_work": true})
 	s.send(stream.Frame{"type": "tool_call.started", "tool_call_id": "search"})
 	s.send(stream.Frame{"type": "reasoning_delta", "text": "Found the price."})
 	s.send(stream.Frame{"type": "responded", "text": "Bread is $4."})
 
 	var chunks []string
-	for chunk := range text.Chunks() {
+	for {
+		chunk, err, ok := nextChunk()
+		if !ok {
+			break
+		}
+		s.Require().NoError(err)
 		chunks = append(chunks, chunk)
 	}
-	s.Require().NoError(text.Err())
 	s.Equal([]string{"Bread is $4."}, chunks)
+
 	var kinds []string
-	for event := range events.Events() {
+	for {
+		event, err, ok := nextEvent()
+		if !ok {
+			break
+		}
+		s.Require().NoError(err)
 		kinds = append(kinds, event.Kind)
 	}
-	s.Require().NoError(events.Err())
 	s.Equal([]string{"responded", "tool_call.started", "reasoning_delta", "responded"}, kinds)
+
 	for _, kind := range append([]string{"response_delta"}, kinds...) {
 		select {
 		case event := <-s.session.Events():
@@ -126,10 +138,11 @@ func (s *ResponseHelperSuite) TestLateReadersKnowWhenReplayIsIncompleteButTextIs
 	text, err := response.Text(s.ctx)
 	s.Require().NoError(err)
 	s.Equal(strings.Repeat("x", replayEvents), text)
-	events := response.Events(s.ctx)
-	_, ok := <-events.Events()
-	s.Require().False(ok)
-	s.ErrorIs(events.Err(), ErrResponseStreamBehind)
+	var streamErr error
+	for _, err := range response.Events(s.ctx) {
+		streamErr = err
+	}
+	s.ErrorIs(streamErr, ErrResponseStreamBehind)
 }
 
 func (s *ResponseHelperSuite) TestAnInterruptedAnswerKeepsOnlyTheLatestRevisionAndReplaysAfterTheNextTurn() {
@@ -153,11 +166,10 @@ func (s *ResponseHelperSuite) TestAnInterruptedAnswerKeepsOnlyTheLatestRevisionA
 	s.Require().NoError(err)
 	s.Equal("new price", text)
 	var kinds []string
-	events := first.Events(s.ctx)
-	for event := range events.Events() {
+	for event, err := range first.Events(s.ctx) {
+		s.Require().NoError(err)
 		kinds = append(kinds, event.Kind)
 	}
-	s.Require().NoError(events.Err())
 	s.Equal([]string{"response_delta", "response_delta", "response_delta", "interrupted"}, kinds)
 }
 
@@ -171,31 +183,54 @@ func (s *ResponseHelperSuite) TestARefusalReachesWaitAndBothStreamsAfterTheirPar
 	s.Equal("model_failed", refusal.Code)
 	s.Equal("unavailable", refusal.Type)
 	s.Equal("provider unavailable", refusal.Message)
-	text := response.TextStream(s.ctx)
-	s.Equal("Look", <-text.Chunks())
-	_, ok := <-text.Chunks()
-	s.Require().False(ok)
-	s.ErrorIs(text.Err(), refusal)
-	events := response.Events(s.ctx)
+
+	var chunks []string
+	var textErr error
+	for delta, err := range response.Stream(s.ctx) {
+		if err != nil {
+			textErr = err
+			break
+		}
+		chunks = append(chunks, delta)
+	}
+	s.Equal([]string{"Look"}, chunks)
+	s.ErrorIs(textErr, refusal)
+
 	var kinds []string
-	for event := range events.Events() {
+	var eventsErr error
+	for event, err := range response.Events(s.ctx) {
+		if err != nil {
+			eventsErr = err
+			break
+		}
 		kinds = append(kinds, event.Kind)
 	}
 	s.Equal([]string{"response_delta", "error"}, kinds)
-	s.ErrorIs(events.Err(), refusal)
+	s.ErrorIs(eventsErr, refusal)
 }
 
-func (s *ResponseHelperSuite) TestCancellingReadersDoesNotCancelTheTurnAndClosureInterruptsIt() {
+func (s *ResponseHelperSuite) TestCancellingOrBreakingEarlyDoesNotCancelTheTurnAndClosureInterruptsIt() {
 	response := s.ask()
 	ctx, cancel := context.WithCancel(s.ctx)
-	text := response.TextStream(ctx)
 	cancel()
 	_, err := response.Wait(ctx)
 	s.ErrorIs(err, context.Canceled)
-	_, ok := <-text.Chunks()
-	s.False(ok)
-	s.ErrorIs(text.Err(), context.Canceled)
-	s.send(stream.Frame{"type": "response_delta", "text": "Still here"})
+	var streamErr error
+	for _, err := range response.Stream(ctx) {
+		streamErr = err
+	}
+	s.ErrorIs(streamErr, context.Canceled)
+
+	s.send(stream.Frame{"type": "response_delta", "text": "Still"})
+	s.send(stream.Frame{"type": "response_delta", "text": " here"})
+	var firstChunk string
+	for delta, err := range response.Stream(s.ctx) {
+		s.Require().NoError(err)
+		firstChunk = delta
+		break
+	}
+	s.Equal("Still", firstChunk)
+
 	s.Require().NoError(s.session.Close(s.ctx))
 	final, err := response.Wait(s.ctx)
 	s.Require().NoError(err)
@@ -208,12 +243,16 @@ func (s *ResponseHelperSuite) TestAStoredSessionHasNoLiveResponse() {
 	s.Require().NoError(err)
 	_, err = response.Text(s.ctx)
 	s.ErrorIs(err, ErrUnwatchedSession)
-	text := response.TextStream(s.ctx)
-	_, ok := <-text.Chunks()
-	s.False(ok)
-	s.ErrorIs(text.Err(), ErrUnwatchedSession)
-	events := response.Events(s.ctx)
-	_, ok = <-events.Events()
-	s.False(ok)
-	s.ErrorIs(events.Err(), ErrUnwatchedSession)
+
+	var streamErr error
+	for _, err := range response.Stream(s.ctx) {
+		streamErr = err
+	}
+	s.ErrorIs(streamErr, ErrUnwatchedSession)
+
+	var eventsErr error
+	for _, err := range response.Events(s.ctx) {
+		eventsErr = err
+	}
+	s.ErrorIs(eventsErr, ErrUnwatchedSession)
 }
