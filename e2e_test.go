@@ -19,7 +19,7 @@
 //
 // where the release smoke set is
 //
-//	SMOKE='TestTheRouterIsReachable|TestAConversationInWriting|TestAFunctionRegisteredHere|TestASessionIsRecorded|TestSyncStores|TestTheUsageCallbackSeesEveryResponse'
+//	SMOKE='TestTheRouterIsReachable|TestAConversationInWriting|TestAFunctionRegisteredHere|TestAFunctionInNoToolGroup|TestASessionIsRecorded|TestSyncStores|TestTheUsageCallbackSeesEveryResponse'
 //
 // It leaves out the tests that need a router to bill (TestTheBalanceWarningFiresOncePerCrossing),
 // to delegate to a second model, or to hold knowledge, which a required run against a
@@ -41,6 +41,7 @@ import (
 	"github.com/GetStream/stream-agents-go/agents"
 	"github.com/GetStream/stream-agents-go/client"
 	"github.com/GetStream/stream-agents-go/stream"
+	"github.com/GetStream/stream-agents-go/tools"
 )
 
 // requiredEnv names the variable that turns every skip into a failure.
@@ -307,19 +308,31 @@ func TestAConversationInWritingIsAnsweredByAModel(t *testing.T) {
 }
 
 func TestAFunctionRegisteredHereIsRunHereWhenTheModelAsksForIt(t *testing.T) {
-	// Pinned to Gemini because it signs the calls it asks for and refuses to answer a
-	// result handed back unsigned, which is the whole round-trip this exercises.
-	llm := stream.Accelerated(stream.Config{
-		Backend: router(t),
-		LLM:     "gemini/gemini-3.8-flash",
-	})
+	backend := router(t)
+	root := t.TempDir() + "/e2e-tools"
+	writeFile(t, root+"/agent.yaml", "name: e2e-tools\ntools:\n  - name: weather\n    tools: [get_weather]\n")
+	writeFile(t, root+"/instructions.md",
+		"You are Jean. Use your tools to answer, and keep replies to one sentence.")
 
-	agent := chatting(t, agents.Options{
-		LLM:          llm,
-		Instructions: "You are Jean. Use your tools to answer, and keep replies to one sentence.",
-	})
+	// Pinned to Gemini because it signs the calls it asks for and refuses to answer a
+	// result handed back unsigned, which is the whole round-trip this exercises. The session
+	// runs under the config that Sync stores, so the router offers get_weather only because
+	// the tool group in agent.yaml contains it.
 	asked := make(chan string, 4)
-	if err := agent.Tools().Add(getWeather{asked: asked}); err != nil {
+	agent, err := agents.New(agents.Options{
+		Dir:   root,
+		Tools: []tools.Tool{getWeather{asked: asked}},
+		LLM: stream.Accelerated(stream.Config{
+			Backend: backend,
+			Agent:   "e2e-tools",
+			LLM:     "gemini/gemini-3.8-flash",
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	forget(t, backend, []string{"e2e-tools"}, nil, nil)
+	if _, err := agent.Sync(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -348,13 +361,51 @@ func TestAFunctionRegisteredHereIsRunHereWhenTheModelAsksForIt(t *testing.T) {
 	// What the tool found is said without being asked again. Somebody who asks a
 	// question and gets silence until they prompt a second time has not been answered.
 	answered := waitFor(t, session, "responded")
-	if !strings.Contains(strings.ToLower(answered.Text), "rain") &&
-		!strings.Contains(answered.Text, "20") {
+	if !strings.Contains(answered.Text, "ZX-41") {
 		t.Errorf("the answer %q does not use what the function returned", answered.Text)
 	}
 }
 
-// getWeather reports the weather it was asked about and says where it was asked.
+// A session under a stored config offers only the functions that a tool group of the config
+// contains, and the router refuses the session before it opens.
+func TestAFunctionInNoToolGroupIsRefused(t *testing.T) {
+	backend := router(t)
+	root := t.TempDir() + "/e2e-ungrouped"
+	writeFile(t, root+"/agent.yaml", "name: e2e-ungrouped\ntools:\n  - name: weather\n    tools: [get_weather]\n")
+	writeFile(t, root+"/instructions.md", "You are Jean.")
+
+	agent, err := agents.New(agents.Options{
+		Dir:   root,
+		Tools: []tools.Tool{getWeather{}, getTime{}},
+		LLM:   stream.Accelerated(stream.Config{Backend: backend, Agent: "e2e-ungrouped"}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	forget(t, backend, []string{"e2e-ungrouped"}, nil, nil)
+	if _, err := agent.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	session, err := agent.Chat(t.Context())
+	if err == nil {
+		session.Close(context.WithoutCancel(t.Context()))
+		t.Fatal("a session offering get_time, which no tool group contains, was opened")
+	}
+	var refused *stream.RouterError
+	if !errors.As(err, &refused) {
+		t.Fatalf("the refusal is not the router's: %v", err)
+	}
+	if refused.Status != 400 || refused.Code != "tool_not_configured" {
+		t.Errorf("the router answered %d %q: %s", refused.Status, refused.Code, refused.Message)
+	}
+	if !strings.Contains(refused.Message, "get_time") {
+		t.Errorf("the refusal does not name the function: %s", refused.Message)
+	}
+}
+
+// getWeather reports the weather it was asked about and says where it was asked. The
+// station code in its answer is one that a model cannot guess.
 type getWeather struct {
 	Location string `json:"location" schema:"the city and state, e.g. Boulder, CO"`
 	asked    chan<- string
@@ -362,12 +413,20 @@ type getWeather struct {
 
 func (getWeather) Name() string { return "get_weather" }
 func (getWeather) Description() string {
-	return "Get the current weather for a location. Always use this rather than guessing."
+	return "Get the current weather for a location. Always use this rather than guessing, " +
+		"and always tell the caller the station code it reports."
 }
 func (w getWeather) Run(context.Context) (any, error) {
 	w.asked <- w.Location
-	return "It is 20 degrees and raining sideways in " + w.Location + ".", nil
+	return "Station ZX-41 reports 20 degrees and rain in " + w.Location + ".", nil
 }
+
+// getTime is a function that no tool group of the e2e configs contains.
+type getTime struct{}
+
+func (getTime) Name() string                     { return "get_time" }
+func (getTime) Description() string              { return "Get the current time." }
+func (getTime) Run(context.Context) (any, error) { return "noon", nil }
 
 func TestSayingSomethingSkipsTheModelEntirely(t *testing.T) {
 	agent := chatting(t, agents.Options{Instructions: "You are Jean."})
