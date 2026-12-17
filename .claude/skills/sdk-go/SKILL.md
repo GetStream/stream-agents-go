@@ -96,7 +96,7 @@ upgrader (`router` in `client/client_test.go` and `stream/accelerated_test.go`, 
 and `reopened` in `stream/resume_test.go`, `pool` in `stream/dispatch_test.go`, `worked` in
 `agents/dispatch_test.go`, `backend` in `agents/agent_test.go`, `moneyRouter` in
 `client/usage_test.go`, `vendors` in `stream/phone_test.go`). Reuse the package's own before
-writing another. `readme_test.go` holds the README's quickstart to `examples/quickstart`.
+writing another.
 
 `e2e_test.go` (tag `e2e`) drives a real router and real models, so it costs money and never
 runs in CI. Without `STREAM_ACCELERATION_URL` it skips; with `E2E_REQUIRED=1` every skip fails
@@ -111,7 +111,7 @@ E2E_REQUIRED=1 go test -tags e2e -count=1 -v -run "$SMOKE" .
 
 The README renders on pkg.go.dev too, where only links inside the module resolve: a link
 outside this repository is an absolute `https://github.com/GetStream/Agents/tree/main/...`.
-Every identifier in a code block exists; the quickstart is the example file verbatim.
+Every identifier in a code block exists.
 
 ## Releasing
 
