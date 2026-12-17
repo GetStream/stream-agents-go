@@ -10,10 +10,10 @@ Go SDK for the open source [Stream Agents framework](https://github.com/GetStrea
 
 * **Build quickly.** Build text and voice agents for support, legal, healthcare and more. Get
   the skills at [getstream.io/SKILL.md](https://getstream.io/SKILL.md).
-* **Sovereign AI.** No lock-in to one model, persistence or memory. Change to a better model
-  when one comes out, or to a cheaper open model, or to your own.
-* **Performance and edge.** A fast Go backend. The hosted version runs on an edge network around
-  the world. WARP gives fast audio.
+* **Sovereign AI.** You are not locked in to one model, persistence layer or memory. Change to a
+  better model when one comes out, or to a cheaper open model, or to your own.
+* **Performance and edge.** The backend is fast and is written in Go. The hosted version runs on
+  an edge network around the world. WARP gives fast audio.
 
 ## Installation
 
@@ -42,14 +42,14 @@ export STREAM_API_SECRET=your_api_secret
 
 ### 2. Create an agent and open a session
 
-An agent is a directory. `agents/myagent/agent.yaml` gives its name:
+An agent is a directory. `agents/myagent/agent.yaml` contains its name:
 
 ```yaml
 name: myagent
 description: A support agent that answers questions about orders.
 ```
 
-`agents/myagent/instructions.md` holds the system prompt. `agents.New` reads the directory that
+`agents/myagent/instructions.md` contains the system prompt. `agents.New` reads the directory that
 has the agent's name:
 
 ```go
@@ -72,7 +72,7 @@ defer session.Close(ctx)
 
 ### 3. Send a message with `Responses.Create`
 
-`Responses.Create` sends a message in writing. `session.Events()` gives the reply as it streams:
+`Responses.Create` sends a message in writing. `session.Events()` returns the reply while it streams:
 
 ```go
 if _, err := session.Responses.Create(ctx, "Where is order 1042?"); err != nil {
@@ -91,7 +91,7 @@ for event := range session.Events() {
 
 ### 4. Run tools in your process
 
-A tool is a Go type. Its `json` and `schema` tags give the JSON Schema of the arguments that the
+A tool is a Go type. Its `json` and `schema` tags define the JSON Schema of the arguments that the
 model gets:
 
 ```go
@@ -112,7 +112,7 @@ agent, err := agents.New(agents.Options{
 })
 ```
 
-`agent.yaml` names the tool in a tool group:
+In `agent.yaml`, put the tool in a tool group:
 
 ```yaml
 tools:
@@ -120,9 +120,9 @@ tools:
     tools: [lookup_order]
 ```
 
-The model asks for `lookup_order` over the session's socket. The function runs in your process,
-and the result goes back to the model. If no tool group names the tool, the router refuses to open
-the session (400 `tool_not_configured`). See
+The model requests `lookup_order` over the session's socket. The function runs in your process,
+and the result goes back to the model. If no tool group includes the tool, the router rejects the
+request to open the session (400 `tool_not_configured`). See
 [Tool calling and dispatch](https://getstream.io/agents/docs/tool-calling-and-dispatch/?server=go-golang).
 
 ### 5. Put the agent on a call
@@ -141,7 +141,7 @@ if err != nil {
 fmt.Println(url)
 ```
 
-`MonitorURL` is a link. Open it in a browser to talk to the agent.
+`MonitorURL` returns a link. Open it in a browser to talk to the agent.
 
 ### 6. Give a user's device a token
 
@@ -157,8 +157,8 @@ if err != nil {
 fmt.Println(token)
 ```
 
-A client SDK uses this token to act for one user. The app's secret signs the token, so only a
-backend can make it.
+A client SDK uses this token to act for one user. A backend signs the token with the app's secret,
+so only a backend can make it.
 
 ## Quick Links
 
@@ -169,8 +169,8 @@ backend can make it.
 - [Tool calling and dispatch](https://getstream.io/agents/docs/tool-calling-and-dispatch/?server=go-golang)
 - [Examples](examples): `quickstart`, `text`, `voice`, `dispatch`, `caregiving`
 - [API reference](https://pkg.go.dev/github.com/GetStream/stream-agents-go) on pkg.go.dev
-- [getstream.io/SKILL.md](https://getstream.io/SKILL.md): teaches Claude Code, Cursor or Codex to
-  build with Stream
+- [getstream.io/SKILL.md](https://getstream.io/SKILL.md): skills for Claude Code, Cursor or Codex
+  to build with Stream
 - [MCP server](https://getstream.io/cli/docs/mcp/): gives your coding agent access to your Stream
   apps
 
@@ -180,24 +180,24 @@ backend can make it.
   calls that the router sends to it. See
   [Tool calling and dispatch](https://getstream.io/agents/docs/tool-calling-and-dispatch/?server=go-golang).
 - **Phone numbers.** `PurchaseAnyNumber` buys a number, `WaitForCall` answers a call, and
-  `StartCall` makes one. See [Telephony](https://getstream.io/agents/docs/telephony/?server=go-golang).
+  `StartCall` starts a call. See [Telephony](https://getstream.io/agents/docs/telephony/?server=go-golang).
 - **Conversation history and forks.** `api.Agent(name).Sessions.Query` and `.Search` find old
-  conversations. `Resume` continues one, and `Fork` starts a new one from it. See
+  conversations. `Resume` continues a conversation, and `Fork` starts a new conversation from it. See
   [Session history and forking](https://getstream.io/agents/docs/session-history-and-forking/?server=go-golang).
-- **An agent as a directory.** `agent.yaml`, instructions, skills, knowledge and simulations, which
-  `Sync` stores in the backend. See
+- **An agent as a directory.** An agent is a directory with `agent.yaml`, instructions, skills,
+  knowledge and simulations. `Sync` stores the directory in the backend. See
   [Creating an agent](https://getstream.io/agents/docs/creating-an-agent/?server=go-golang).
 - **One modality at a time.** `stream.NewClient` and `Router` give speech to text, text to speech
   and search without an agent. See
   [Routers](https://getstream.io/agents/docs/router-intro/?server=go-golang).
-- **Spend limits and usage.** `api.SpendLimits()` sets limits. `client.WithUsage` and
-  `client.WithBalanceWarning` tell you the cost of each request and when credit is low. See
+- **Spend limits and usage.** `api.SpendLimits()` sets limits. `client.WithUsage` reports the
+  cost of each request. `client.WithBalanceWarning` reports when credit is low. See
   [Spend limits](https://getstream.io/agents/docs/spend-limits/?server=go-golang).
 - **A user's own accounts.** `api.Connections()` connects a user's account at a connector, such as
   Linear, for the agent's tools. See
   [User connection](https://getstream.io/agents/docs/connectors/user-connection/?server=go-golang).
-- **Router errors.** A refusal is a `*stream.RouterError`, with the `Status`, the `Code` and the
-  `RequestID` to give to support. See
+- **Router errors.** When the router rejects a request, the error is a `*stream.RouterError`. It
+  has the `Status`, the `Code` and the `RequestID`. Give the `RequestID` to support. See
   [API errors](https://getstream.io/agents/docs/api/errors/?server=go-golang).
 
 ## Development
