@@ -163,7 +163,13 @@ if err != nil {
 	log.Fatal(err)
 }
 fmt.Println(url)
+
+if err := call.Wait(ctx); err != nil {
+	log.Fatal(err)
+}
 ```
+
+`Wait` returns when the conversation ends.
 
 ### 6. Create a user token
 
