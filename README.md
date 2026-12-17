@@ -31,8 +31,7 @@ Go 1.24 or later, and the API key and secret of a Stream app.
 
 ## Quickstart
 
-The steps below come from [examples/quickstart](examples/quickstart), which is the complete
-program.
+Steps 1–4 come from [examples/quickstart](examples/quickstart), which is the complete program.
 
 ### 1. Set the credentials
 
@@ -155,6 +154,7 @@ token, err := api.CreateUserToken("user-42", client.UserTokenOptions{})
 if err != nil {
 	log.Fatal(err)
 }
+fmt.Println(token)
 ```
 
 A client SDK uses this token to act for one user. The app's secret signs the token, so only a
@@ -181,7 +181,7 @@ backend can make it.
   [Tool calling and dispatch](https://getstream.io/agents/docs/tool-calling-and-dispatch/?server=go-golang).
 - **Phone numbers.** `PurchaseAnyNumber` buys a number, `WaitForCall` answers a call, and
   `StartCall` makes one. See [Telephony](https://getstream.io/agents/docs/telephony/?server=go-golang).
-- **Conversation history and forks.** `Sessions.Query` and `Sessions.Search` find old
+- **Conversation history and forks.** `api.Agent(name).Sessions.Query` and `.Search` find old
   conversations. `Resume` continues one, and `Fork` starts a new one from it. See
   [Session history and forking](https://getstream.io/agents/docs/session-history-and-forking/?server=go-golang).
 - **An agent as a directory.** `agent.yaml`, instructions, skills, knowledge and simulations, which
