@@ -108,8 +108,10 @@ for event := range session.Events() {
 
 ### 4. Add a tool
 
-A tool is a Go struct with three methods. The struct fields are the tool's arguments: the `json`
-tag names each argument, and the `schema` tag describes it for the model.
+Tools are Go structs with the methods `Name`, `Description` and `Run`. The fields of the struct
+describe the tool's arguments with the tags `json`, `schema`, `enum`, `minimum`, `maximum`,
+`exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minLength`, `maxLength`, `minItems`,
+`maxItems`, `pattern`, `format`, `title`, `default` and `example`.
 
 ```go
 type LookupOrder struct {
@@ -129,7 +131,7 @@ agent, err := agents.New(agents.Options{
 })
 ```
 
-List the tool in a tool group in `agent.yaml`:
+Then add the tool to a tool group in `agent.yaml`:
 
 ```yaml
 tools:
@@ -139,7 +141,7 @@ tools:
 
 When the model calls `lookup_order`, the SDK calls `Run` and sends the result back to the model.
 `Run` executes in your service, so a tool can read your database or call your internal APIs. If
-no tool group lists the tool, `Sessions.Create` fails with 400 `tool_not_configured`. See
+no tool group contains the tool, `Sessions.Create` fails with 400 `tool_not_configured`. See
 [Tool calling and dispatch](https://getstream.io/agents/docs/tool-calling-and-dispatch/?server=go-golang).
 
 ### 5. Talk to the agent by voice
