@@ -45,8 +45,6 @@ Go 1.24 or later, and the API key and secret of a Stream app.
 
 ## Quickstart
 
-Steps 1–4 come from [examples/quickstart](examples/quickstart), which is the complete program.
-
 ### 1. Set the credentials
 
 ```bash
@@ -173,6 +171,16 @@ fmt.Println(token)
 
 A client SDK uses this token to act for one user. A backend signs the token with the app's secret,
 so only a backend can make it.
+
+## More Examples
+
+- [quickstart](examples/quickstart): the Quickstart as one program, with the `lookup_order`
+  tool.
+- [text](examples/text): a conversation in writing, with no call.
+- [voice](examples/voice): a spoken conversation on a Stream call, or on the phone.
+- [dispatch](examples/dispatch): a worker that waits for messages to an agent and answers them.
+- [caregiving](examples/caregiving): a text agent that answers from its knowledge base,
+  remembers each user, and finds and books caregivers with two tools.
 
 ## What else is in the box
 
