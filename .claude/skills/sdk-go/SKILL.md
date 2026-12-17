@@ -70,6 +70,8 @@ stats, policies, provider keys, runs, OCR and classify. Folder sync does not rea
 
 - Every refusal is a `*stream.RouterError`, built by `stream.NewRouterError` from the answer.
   Transport failures are wrapped with `%w`, so `errors.Is(err, context.Canceled)` holds.
+- An error that the SDK makes follows the Go convention: one clause, a lowercase first letter,
+  and no period at the end (`errors.md` of the `go` skill).
 - The SDK retries no HTTP request but one: it cannot know which of the caller's are safe to send twice.
   `RouterError.RetryAfter` says how long the router asked for. The exception is a 403 `wrong_region`
   (`stream/region.go`): the router refuses it before doing anything, so the request is sent once more to
