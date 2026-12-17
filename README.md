@@ -11,7 +11,7 @@ text and voice agents.
 
 * **Build quickly.** Build agents for support, legal, healthcare and other domains. Give your
   coding agent the Stream skills from [getstream.io/SKILL.md](https://getstream.io/SKILL.md).
-* **Sovereign AI.** You are not locked in to one model, storage layer or memory provider. Change
+* **Sovereign AI.** You are not locked in to one model, database or memory provider. Change
   to a better model when it is released, to a cheaper open model, or to your own model.
 * **Performance and edge.** The backend is written in Go. The hosted version runs on an edge
   network around the world and uses WARP for fast audio.
