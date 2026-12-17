@@ -146,7 +146,7 @@ When the model calls `lookup_order`, the SDK calls `Run` and sends the result ba
 no tool group contains the tool, `Sessions.Create` fails with 400 `tool_not_configured`. See
 [Tool calling and dispatch](https://getstream.io/agents/docs/tool-calling-and-dispatch/?server=go-golang).
 
-### 5. Talk to the agent by voice
+### 5. Call the agent
 
 `Join` starts a voice session, and the agent joins a Stream call. Open the link from `MonitorURL`
 in a browser to talk to the agent:
