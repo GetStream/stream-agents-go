@@ -84,12 +84,12 @@ if err != nil {
 defer session.Close(ctx)
 ```
 
-`agents.New` loads the agent from `agents/<name>`. `Sync` uploads the directory to the backend,
-and the session uses that configuration.
+`agents.New` loads the agent from `agents/<name>`. `Sync` uploads that directory to Stream, and
+new sessions use it.
 
-### 3. Send a message with `Responses.Create`
+### 3. Send a message
 
-Send a message and print the reply as it streams:
+Ask the agent a question and print the reply as it arrives:
 
 ```go
 if _, err := session.Responses.Create(ctx, "Where is order 1042?"); err != nil {
@@ -106,10 +106,10 @@ for event := range session.Events() {
 }
 ```
 
-### 4. Run tools in your process
+### 4. Add a tool
 
-Define a tool as a Go type. The `json` and `schema` tags describe its arguments, and the SDK makes
-the JSON Schema for the model from them:
+A tool is a Go struct with three methods. The struct fields are the tool's arguments: the `json`
+tag names each argument, and the `schema` tag describes it for the model.
 
 ```go
 type LookupOrder struct {
@@ -129,7 +129,7 @@ agent, err := agents.New(agents.Options{
 })
 ```
 
-Then add the tool to a tool group in `agent.yaml`:
+List the tool in a tool group in `agent.yaml`:
 
 ```yaml
 tools:
@@ -137,15 +137,15 @@ tools:
     tools: [lookup_order]
 ```
 
-When the model calls `lookup_order`, the router sends the call to your process over the session's
-socket. Your function runs, and its result goes back to the model. If no tool group includes the
-tool, the router does not open the session and returns 400 `tool_not_configured`. See
+When the model calls `lookup_order`, the SDK calls `Run` and sends the result back to the model.
+`Run` executes in your service, so a tool can read your database or call your internal APIs. If
+no tool group lists the tool, `Sessions.Create` fails with 400 `tool_not_configured`. See
 [Tool calling and dispatch](https://getstream.io/agents/docs/tool-calling-and-dispatch/?server=go-golang).
 
-### 5. Add the agent to a call
+### 5. Talk to the agent by voice
 
-`Join` opens a session with voice and adds the agent to a Stream call. `MonitorURL` returns a link
-that you open in a browser to talk to the agent:
+`Join` starts a voice session, and the agent joins a Stream call. Open the link from `MonitorURL`
+in a browser to talk to the agent:
 
 ```go
 call, err := agent.Join(ctx)
@@ -161,10 +161,10 @@ if err != nil {
 fmt.Println(url)
 ```
 
-### 6. Create a token for a user's device
+### 6. Create a user token
 
-A client SDK acts for one user with a user token. Your backend creates the token with the app's
-secret, so do not create it on the device:
+Client SDKs connect to Stream as a user, with a user token. Create the token on your backend: the
+app's secret signs it, and the secret must not reach the device.
 
 ```go
 api, err := client.New(stream.Backend{})
@@ -181,39 +181,40 @@ fmt.Println(token)
 ## More Examples
 
 - [quickstart](examples/quickstart): the complete Quickstart program with the `lookup_order` tool.
-- [text](examples/text): a text conversation, with no call.
-- [voice](examples/voice): a spoken conversation on a Stream call or on the phone.
-- [dispatch](examples/dispatch): a worker that waits for messages to an agent and answers them.
+- [text](examples/text): a text-only conversation.
+- [voice](examples/voice): a voice agent on a Stream call or on a phone number.
+- [dispatch](examples/dispatch): a worker that answers messages that users write in an agent
+  channel.
 - [caregiving](examples/caregiving): a text agent that answers from its knowledge base, remembers
   each user, and finds and books caregivers with two tools.
 
 ## What else is in the box
 
-- **Dispatch workers.** `agents.NewDispatch` creates a worker that receives conversations and
-  calls from the router. See
+- **Dispatch workers.** `agents.NewDispatch` runs a worker that answers chats and phone calls that
+  users start. The worker connects out to Stream, so it needs no public endpoint. See
   [Tool calling and dispatch](https://getstream.io/agents/docs/tool-calling-and-dispatch/?server=go-golang).
 - **Phone numbers.** Buy a number with `PurchaseAnyNumber`, answer calls with `WaitForCall`, and
   make calls with `StartCall`. See
   [Telephony](https://getstream.io/agents/docs/telephony/?server=go-golang).
-- **Conversation history and forks.** Find past conversations with `Sessions.Query` and
-  `Sessions.Search` on `api.Agent(name)`. Continue a conversation with `Resume`, or start a new
-  conversation from it with `Fork`. See
+- **Conversation history and forks.** List and search past conversations with
+  `api.Agent(name).Sessions.Query` and `.Search`. Continue a conversation with `Resume`, or start
+  a new conversation from it with `Fork`. See
   [Session history and forking](https://getstream.io/agents/docs/session-history-and-forking/?server=go-golang).
 - **An agent as a directory.** Keep `agent.yaml`, instructions, skills, knowledge and simulations
   in one directory, and upload them with `Sync`. See
   [Creating an agent](https://getstream.io/agents/docs/creating-an-agent/?server=go-golang).
-- **One modality at a time.** Use speech to text, text to speech and search without an agent,
-  through `stream.NewClient` and `Router`. See
+- **Speech and search without an agent.** Call speech to text, text to speech and search directly,
+  with `stream.NewClient` and `Router`. See
   [Routers](https://getstream.io/agents/docs/router-intro/?server=go-golang).
 - **Spend limits and usage.** Set spend limits with `api.SpendLimits()`. Get the cost of each
   request with `client.WithUsage`, and a warning when credit is low with
   `client.WithBalanceWarning`. See
   [Spend limits](https://getstream.io/agents/docs/spend-limits/?server=go-golang).
-- **A user's own accounts.** Connect a user's account at a connector, such as Linear, with
-  `api.Connections()`. The agent's tools then act through that account. See
+- **A user's own accounts.** Connect a user's own account, such as their Linear, with
+  `api.Connections()`. The agent's tools then act as that user. See
   [User connection](https://getstream.io/agents/docs/connectors/user-connection/?server=go-golang).
-- **Router errors.** Errors from the router are `*stream.RouterError` values with a `Status`, a
-  `Code` and a `RequestID`. Give the `RequestID` to support. See
+- **Router errors.** The router returns errors as `*stream.RouterError`, with `Status`, `Code` and
+  `RequestID`. Include the `RequestID` when you contact support. See
   [API errors](https://getstream.io/agents/docs/api/errors/?server=go-golang).
 
 ## Development
