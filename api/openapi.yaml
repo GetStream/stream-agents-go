@@ -666,6 +666,8 @@ components:
             $ref: '#/components/schemas/LeftOutConnector'
           readOnly: true
           type: array
+        limits:
+          $ref: '#/components/schemas/AgentLimits'
         llm:
           type: string
         llm_fallbacks:
@@ -805,6 +807,9 @@ components:
           type: array
         knowledge_namespace:
           type: string
+        limits:
+          $ref: '#/components/schemas/AgentLimits'
+          description: Replaces the stored limits whole. Left out or null, the stored limits stay; an empty object resets every limit back to the router defaults.
         llm:
           type: string
         llm_fallbacks:
@@ -966,6 +971,9 @@ components:
         knowledge_namespace:
           description: The knowledge base that the agent can search. The agent has no knowledge base by default.
           type: string
+        limits:
+          $ref: '#/components/schemas/AgentLimits'
+          description: Safety limits on concurrent sessions, voice session duration, and voice idle timeout. If you do not set it in an update, the stored limits do not change. If you set it, it replaces all stored limits. With an empty object, the router resets every limit to its default.
         llm:
           description: The model that answers in the conversation, as a provider/model or a shortcut.
           type: string
@@ -1078,7 +1086,7 @@ components:
         - name
       type: object
     AgentConnectorBinding:
-      description: A connector whose tools an agent config can use, under an alias. The binding allows the tools in tools, each pinned to a schema digest, or the tools that match tool_patterns.
+      description: A connector whose tools an agent config can use, under an alias. The binding allows the tools in tools, each pinned to a schema digest, or the tools that match tool_patterns. For a tool in require_approval, if nobody can approve, the router refuses the call at once. Nobody can approve in an incognito session or in a session for an MCP event. If a person declines or does not answer in 10 minutes, the router does not send the call.
       properties:
         connection:
           $ref: '#/components/schemas/AgentConnectorSelection'
@@ -1108,7 +1116,7 @@ components:
           $ref: '#/components/schemas/ConnectorBindingPolicy'
           description: How the tool calls of the binding behave during speech and interruptions. By default, an interrupted call continues, and the model gets its result in a later message. Without pre_speech, the model writes its own short line while the call runs.
         require_approval:
-          description: The names or glob patterns of the tools of the binding that a person must approve for each call, for example create_issue or delete_*. The session user approves with tool_approval on the session socket. In a channel of a chat_channels type, the writer of the message that the reply answers approves. If nobody can approve, for example in an incognito session or a session for an MCP event, the router refuses the call at once. If the person declines or does not answer in 10 minutes, the router does not send the call. Each entry must match a tool of the binding. If sandbox is true, the list must be empty.
+          description: The names or glob patterns of the tools of the binding that a person must approve for each call, for example create_issue or delete_*. The session user approves with tool_approval on the session socket. In a channel of a chat_channels type, the writer of the message that the reply answers approves. Each entry must match a tool of the binding. If sandbox is true, the list must be empty.
           items:
             type: string
           maxItems: 128
@@ -1163,7 +1171,7 @@ components:
         - type
       type: object
     AgentConnectorSelectionType:
-      description: With fixed, the router uses the connection of the app in connection_id for all sessions. With session, the router uses a connection of the verified end user of the session. The end user selects the connection when the session starts. If the user selects none, the session uses the only connection of the user to the connector. A session that the router opens for an MCP event has no end user. For a WhatsApp or SMS message, the end user is the sender (phone:+E164) or the user that the number is linked to. A new or changed binding to a connector with channel true must be fixed.
+      description: 'With fixed, the router uses the connection of the app in connection_id for all sessions. With session, the router uses a connection of the verified end user of the session. The end user selects the connection when the session starts. If the user selects none, the session uses the only connection of the user to the connector. A session that the router opens for an MCP event has no end user. For a WhatsApp or SMS message, the end user is the sender (phone:+E164) or the user that the number is linked to. A new or changed binding is refused when the owners of its connector do not include the owner its type needs: app for fixed, user for session. For example, a binding to a built-in connector with channel true must be fixed, and a binding to slack must be session.'
       enum:
         - fixed
         - session
@@ -1192,6 +1200,23 @@ components:
         user_name:
           description: The display name of the user, as the user_name of a session. The router also gives this name to the Chat user of agent_id when it creates that user.
           type: string
+      type: object
+    AgentLimits:
+      additionalProperties: false
+      description: Safety limits on concurrent sessions, voice session duration, and voice idle timeout. Omitted fields take the router defaults (100 concurrent, 1800 seconds / 30 minutes duration, 60 seconds idle timeout); 0 means unlimited for max_concurrent and max_duration_seconds, while max_idle_timeout_seconds must be at least 1.
+      properties:
+        max_concurrent:
+          description: Maximum number of concurrent sessions running this agent at once. Omitted is 100; 0 means unlimited.
+          minimum: 0
+          type: integer
+        max_duration_seconds:
+          description: Maximum duration of a voice session in seconds before the router ends the call automatically. Omitted is 1800 (30 minutes); 0 means unlimited. Can be overridden per call through the session API.
+          minimum: 0
+          type: integer
+        max_idle_timeout_seconds:
+          description: Maximum time in seconds a voice session may remain idle with no conversation activity before the router ends the call automatically. Omitted is 60 (60 seconds). Must be at least 1; 0 is not allowed.
+          minimum: 1
+          type: integer
       type: object
     AgentLog:
       properties:
@@ -1734,7 +1759,7 @@ components:
           format: date-time
           type: string
         handoff_token:
-          description: The token for the launch page. Send it to the page with postMessage from the origin of return_url or of the dashboard. Do not put it in a query string. A native app puts it in the fragment of launch_url. The router binds the consent to the first browser that sends the token, and refuses a second handoff.
+          description: The token for the launch page. Send it to the page with postMessage from the origin of return_url or of the dashboard. Do not put it in a query string. A native app, or the local page of a CLI with an http loopback return_url, puts it in the fragment of launch_url. The router binds the consent to the first browser that sends the token, and refuses a second handoff.
           type: string
         id:
           description: The ID of the consent.
@@ -2343,6 +2368,7 @@ components:
         - end
       type: object
     Campaign:
+      description: 'A campaign calls a list of contacts with one agent config. Examples of paused_reason: "telephony_suspended", "account_suspended", "insufficient_credits", "system_limit_reached", "spend_limit_reached", "user_limit_reached", "spend_check_unavailable". With stream_app_disconnected or stream_app_moved, the Stream app was disconnected or moved. With config_missing, the agent config was deleted. With session_refused, a session of the agent config cannot start. With voicemail_needs_exact_words, the step leaves a voicemail message. The agent config changed to speech-to-speech.'
       properties:
         calling_hours:
           $ref: '#/components/schemas/CallingHours'
@@ -2375,7 +2401,7 @@ components:
         name:
           type: string
         paused_reason:
-          description: 'The code of the refusal that made the router pause the campaign. Examples: "telephony_suspended", "account_suspended", "insufficient_credits", "system_limit_reached", "spend_limit_reached", "user_limit_reached", "spend_check_unavailable". With stream_app_disconnected or stream_app_moved, the Stream app was disconnected or moved. With config_missing, the agent config was deleted. With session_refused, the agent config makes sessions that cannot start. With voicemail_needs_exact_words, the step leaves a voicemail message, and the agent config changed to speech-to-speech. It is absent if the campaign is not paused or if you paused it.'
+          description: The code of the refusal that made the router pause the campaign. It is absent if the campaign is not paused or if you paused it.
           type: string
         sequence:
           $ref: '#/components/schemas/CampaignSequence'
@@ -3046,7 +3072,7 @@ components:
         request_id:
           type: string
         state:
-          description: 'The state of the response when the router answered the request: thinking, provider_reasoning, tools, writing, completed, failed or interrupted. The router does not run an interrupted command again.'
+          description: 'The state of the command when the router answered the request: queued, thinking, writing, tools, completed, failed, cancelled or interrupted. The router does not run an interrupted command again.'
           type: string
         user_message_id:
           type: string
@@ -3430,7 +3456,7 @@ components:
           nullable: true
           type: array
         read_only:
-          description: If true, the latest revision of the connector declares that the tool only reads data. An agent config can grant such a tool of a sensitive connector by name without require_approval.
+          description: 'If true, the tool only reads data: on the latest revision of the connector for MCP tools, and on both the connection''s revision (at this digest) and the latest revision for HTTP tools. Beside a sensitive connector, an agent config accepts such a tool without require_approval by name for MCP, or at the latest revision''s schema_digest for HTTP.'
           type: boolean
         schema_digest:
           description: The SHA-256 digest of the tool definition. If an agent config grants the tool without a schema_digest, a session pins the tool at this digest. If the digest changes, sessions do not use the tool until you approve it again.
@@ -3550,7 +3576,7 @@ components:
       description: The tools for which a validate checks the granted scopes.
       properties:
         tools:
-          description: The names of the tools for which the router checks the granted scopes. Each name must be a tool of the connection. By default, the router checks all tools of the connection.
+          description: The names of the tools to check the granted scopes for. Leave it out to check every tool the connection lists. A name may also be a tool that the provider lists only once the grant has its scopes. If the app set its scopes with PUT /v1/agents/connectors/{id}/scopes, leaving it out also checks those hidden tools. If you send an empty list, the router checks no tool.
           items:
             type: string
           nullable: true
@@ -3614,9 +3640,15 @@ components:
         owner_email:
           description: If true, the first consent of a user must sign in with the email that you gave for that user. It is present only for a custom connector.
           type: boolean
+        owners:
+          description: The owner types that a connection to the connector can have. When you create a connection, set owner.type to one of them.
+          items:
+            $ref: '#/components/schemas/ConnectionOwnerType'
+          readOnly: true
+          type: array
         provider_app:
           $ref: '#/components/schemas/ConnectorProviderAppFields'
-          description: The provider app of the customer that signs the events of this channel. Set its ID and secret as provider_app_id and signing_secret in the OAuth client of the connector. At the provider, set the events URL to events_url_prefix and the ID. It is absent if the connector is not a channel, or if the operator secret signs the events.
+          description: Your own app at the provider. It sends its events to the router. Set its ID and secret as provider_app_id and signing_secret in the OAuth client of the connector. At the provider, set the events URL to events_url_prefix followed by the ID. It is absent if the connector reads no events from your own app.
           readOnly: true
         rate_limit_per:
           $ref: '#/components/schemas/ConnectorRateLimitScope'
@@ -3691,6 +3723,7 @@ components:
         - name
         - custom
         - schemes
+        - owners
         - inputs
         - scopes
         - sources
@@ -4146,10 +4179,10 @@ components:
       type: object
     ConnectorProviderAppFields:
       additionalProperties: false
-      description: The provider app of the customer that the router uses to verify the events of a channel.
+      description: Your own app at the provider. The router checks the events of this app with its signing secret.
       properties:
         events_url_prefix:
-          description: 'The URL where your provider app sends events, without the ID of the app: ROUTER_PUBLIC_URL followed by /v1/connectors/events/{id}/, where {id} is the ID of the connector. Add your provider_app_id at the end. For a Meta app, it is the Callback URL of the webhook. It is absent if ROUTER_PUBLIC_URL is not set.'
+          description: 'The URL where your provider app sends events, without the ID of the app: ROUTER_PUBLIC_URL followed by /v1/connectors/events/{id}/, where {id} is the ID of the connector. Add your provider_app_id at the end. For a Meta app, it is the Callback URL of the webhook. For a Slack app, it is the Request URL under Event Subscriptions. It is absent if ROUTER_PUBLIC_URL is not set.'
           format: uri
           type: string
         id_description:
@@ -4775,6 +4808,10 @@ components:
         llm:
           description: The LLM, as provider/model or a capability shortcut. Only a server-side caller can set it. By default, the session uses the llm of the agent config, or llm-fast if there is no config.
           type: string
+        max_duration_seconds:
+          description: The maximum duration of a voice call on this session in seconds before the router ends it automatically. It replaces limits.max_duration_seconds of the agent config. Only a server-side caller can set it. By default, the session uses the limit of the config (1800 seconds). The value 0 means unlimited.
+          minimum: 0
+          type: integer
         max_tokens:
           description: The maximum number of tokens in one response of the model. Only a server-side caller can set it.
           type: integer
@@ -4890,6 +4927,58 @@ components:
         username:
           description: The username of the trunk. You must set it.
           type: string
+      type: object
+    CreditDay:
+      properties:
+        amount_micros:
+          description: The sum of the entries, in micros of a US dollar. The sum is below 0 for a refund or a dispute, and can be below 0 for an adjustment.
+          format: int64
+          type: integer
+        day:
+          description: The UTC day, as YYYY-MM-DD.
+          format: date
+          type: string
+        entries:
+          description: The number of credit entries.
+          format: int64
+          type: integer
+        kind:
+          description: The kind of the credit entries, such as top_up for credit the organization paid for or grant for credit Stream gave.
+          enum:
+            - top_up
+            - grant
+            - trial
+            - refund
+            - dispute
+            - dispute_reversal
+            - adjustment
+          type: string
+        organization_id:
+          description: The ID of the organization.
+          type: string
+      required:
+        - organization_id
+        - day
+        - kind
+        - amount_micros
+        - entries
+      type: object
+    CreditDayPage:
+      properties:
+        has_more:
+          description: If true, another page follows and next_cursor is set.
+          type: boolean
+        items:
+          description: One item for each UTC day, organization and credit kind, sorted by day, then organization, then kind.
+          items:
+            $ref: '#/components/schemas/CreditDay'
+          type: array
+        next_cursor:
+          description: The cursor of the next page. Set it as cursor, with the same from and to. It is absent on the last page.
+          type: string
+      required:
+        - items
+        - has_more
       type: object
     CreditEntry:
       properties:
@@ -5624,14 +5713,13 @@ components:
     ErrorDetail:
       properties:
         code:
-          description: 'The code of the failure, for a program. Each type has a default code: invalid_request, unauthenticated, forbidden, payment_required, not_found, method_not_allowed, not_acceptable, conflict, gone, payload_too_large, unsupported_media_type, rate_limited, internal_error, unavailable and timeout. A failure has the default code of its type when no other code is more specific. A 404 always has the code not_found. The message gives the details of each failure. The router can add more codes. A client must handle a code that is not in this list. The other codes are: validation_failed (400: exception_fields gives each incorrect field), missing_customer, missing_organization, server_side_only, permission_denied (403: the token does not give a permission that the request needs), not_configured (400: this deployment does not have the feature), unsynced_changes (a sync with a check would write over the edits of another person), name_taken (409: use a different name), role_taken (409: another agent config has the role), import_running (409: try again after the current import of the app ends), channel_connection_taken (409: another agent config binds the channel connection), call_unanswered (409: nobody answered the call), call_not_confirmed (503: the phone vendor did not confirm the call: do not place it again at once), call_refused (403: the router refused a call to the number: a retry does not fix this), sandbox_minutes_reached (403: the sandboxed app used its call minutes for the day), no_oauth_client (400: the connector has no OAuth client), scope_subset_outdated (409: the scopes that the app asks its users for do not cover what the request needs: set them again with PUT /v1/agents/connectors/{id}/scopes), invalid_config (400: the agent config cannot start a session), tool_not_configured (400: a function is in no tool group of the agent config), insufficient_credits (402: the organization has no credit), top_up_required (402: the organization has only trial credit), system_limit_reached (402: the organization reached its hard spend limit for the day or the month), spend_limit_reached (402: a spend limit is spent until its reset), user_limit_reached (429: a spend limit on the end user is spent: see Retry-After), spend_check_unavailable (503: the router cannot check the spend now: see Retry-After), budget_moved (400: use a spend limit, not a budget in a policy), limit_above_parent (400: the limit is above a limit of its parent), limit_exists (409: the subject already has a limit at that level and interval), no_limit (409: the subject has no spend limit: make one first), use_team (400: use the team field for a team), invalid_expiry (400: expires_at must be in the future and at most 366 days away), too_many_grants (409: the organization has the maximum of 20 live grants), tier_limit_reached (400: the work is above a tier limit of the organization: context.limit gives the limit), account_suspended (403: the organization is suspended: contact support), telephony_suspended (403: the telephony of the app is suspended: contact support), verification_required (403: verify the organization in the Stream dashboard), wrong_region (403: send the request again to the URL in the Stream-Region-URL header), phone_number_needs_address (400: the phone number needs a verified address: select another number), phone_vendor_failed (503: the phone vendor did not complete the request), phone_number_settling (409: release the new phone number again in a minute), phone_number_held_elsewhere (409: another app has the phone number), phone_taken (409: another user of the app has the phone number), concurrency_limited (429: the app has the maximum number of runs in progress: see Retry-After), shard_unavailable (503: no region can do the work now), model_failed (503: the model failed or gave no answer), prompt_injection (400: the prompt injection screen refused the input: a retry does not fix this), prompt_injection_unchecked (503: the prompt injection screen could not check the input in time), image_unavailable (400: the router could not get the image, or it is not a JPEG, PNG, WebP or GIF), invalid_image (400: the image is not a JPEG, PNG, WebP or GIF), document_too_large (413: a file has too many pages or too much text), document_unreadable (400: the router cannot read the file), invalid_usage_categories (400: the usage categories of the token are not valid), memory_unavailable (503: the memory store deleted nothing: try again later), knowledge_base_in_use (409: agent configs use the knowledge base), carded_session_to_native (400: a session with episode cards cannot change to a speech-to-speech model), provider_takes_no_key (400: the provider does not accept the key of a customer), campaign_locked (409: the state of the campaign does not allow the change), campaign_not_ready (400: the campaign does not have what it needs to call people), consent_required (400: set consent to true), contact_duplicate (409: another contact of the campaign has the same to_number), branch_limit_reached (409: the conversation has 100 edit and regenerate points: continue in a new chat), branch_too_long (409: the branch has more than 100 messages to send again: continue in a new chat), branch_unavailable (410: the copies of the hidden branch were deleted), switch_unfinished (409: a branch switch did not complete: try again). Scheduled tasks also have invalid_schedule, schedule_in_past, schedule_too_far, invalid_timezone, timezone_unknown, invalid_repeat, interval_too_short, too_many_tasks (409) and task_changed (409: read the task again and retry). The price list operations of Stream staff also have invalid_price, price_meters_mismatch, price_tiers_mismatch, sku_in_use and sku_changed (400), confirmation_required (409: set confirm to true), idempotency_key_reused, price_change_in_force and price_change_exists (409), and price_list_not_seeded and price_list_busy (503).'
+          description: The code that identifies the failure. A program reads this code to select what to do. Each code has a section on https://getstream.io/agents/docs/api/errors/. A program must also accept a code that has no section on that page.
           type: string
         context:
           $ref: '#/components/schemas/ErrorContext'
           description: More data about the failure. Only some codes have it. The description of each field gives its code.
         doc_url:
-          deprecated: true
-          description: 'Deprecated: always empty.'
+          description: The URL of the section of the code on https://getstream.io/agents/docs/api/errors/.
           format: uri
           type: string
         exception_fields:
@@ -5640,7 +5728,7 @@ components:
           description: The fields of the request that caused the failure, with any code. Each key is the path of a field in the request JSON, with dots between the parts. An array index is a part, for example skills.0.name. The path of a query parameter starts with "query.", for example query.limit. Each value is a text to show at that field, usually a sentence for a person.
           type: object
         message:
-          description: The description of the failure, for a person. The text can change. A program must use code.
+          description: The text that tells a person what failed. The text can change, so a program must not read it. A program must read code.
           type: string
         type:
           $ref: '#/components/schemas/ErrorType'
@@ -7324,13 +7412,14 @@ components:
         - phone
       type: string
     ModelCallTiming:
+      description: One model request of a turn. The error codes cancelled, refused and key_refused do not count against the health of the provider. A failure on a key of the app does not count either. Every other error code counts against the health of the provider.
       properties:
         duration_ms:
           description: The time from the request to the complete response or to the failure.
           format: double
           type: number
         error_code:
-          description: The reason that the request did not complete. It is absent if success is true. With cancelled, the router stopped the request before its end, for example after a barge-in. With timeout, the request did not complete in its time limit. With key_refused, the vendor refused the key of the app (BYOK), and the router then used its own instance of the model. With refused, the prompt injection screen refused the response. The codes cancelled, refused and key_refused do not count against the health of the provider. A failure on a key of the app does not count either. Every other code counts against the health of the provider.
+          description: The reason that the request did not complete. It is absent if success is true. With cancelled, the router stopped the request before its end, for example after a barge-in. With timeout, the request did not complete within its time limit. With key_refused, the vendor refused the key of the app (BYOK). The router then used its own instance of the model. With refused, the prompt injection screen refused the response.
           type: string
         error_message:
           description: The text of the failure. It is absent if success is true. For a provider that answered with an error, it is the start of the response body. The router removes bearer tokens, API keys, authorization headers and URL credentials, and cuts a long text. It is absent for a failure with no text and for old requests.
@@ -7394,6 +7483,7 @@ components:
             - low
             - medium
             - high
+            - max
           type: string
         tts:
           type: string
@@ -8245,7 +8335,7 @@ components:
           format: date-time
           type: string
         entries:
-          description: 'The entries. Each entry replaces the full entry of its item under its when: its cost, its price and all tiers of both. The list must not be empty.'
+          description: The entries. Each entry replaces the current entry that has the same item and the same when. The new entry replaces the cost, the price and all tiers of both. The list must not be empty.
           items:
             $ref: '#/components/schemas/PriceEntryInput'
           maxItems: 1000
@@ -9877,6 +9967,10 @@ components:
         llm:
           description: The provider and model of the LLM, after routing selects one.
           type: string
+        max_duration_seconds:
+          description: The maximum duration of a voice call on this session in seconds, or 0 for unlimited. It is absent on a text-only session when neither the session nor its agent config set one.
+          format: int64
+          type: integer
         modality:
           $ref: '#/components/schemas/SessionModality'
         mode:
@@ -10004,11 +10098,14 @@ components:
         - customer_credit
       type: string
     SessionEndReason:
-      description: 'The reason why the session ended. Each reason has a fault and a stage: agent_hangup, the agent hung up (fault none, stage conversation); transferred, the agent handed the caller to a person (fault none, stage conversation); hangup, the caller left (fault caller, stage conversation); start, nobody joined the phone call in time (fault carrier, stage ringing); unanswered, the call placed was never answered (fault caller, stage ringing); voicemail, an answering machine picked up the call placed, and the agent left its message or hung up (fault none, stage ringing); closed, the session was closed through the API, or replaced by a newer one (fault none, stage conversation); shutdown, the router ended the session as it shut down (fault router, stage conversation); agent_failed, the agent left the call or answered no turn for a failure of the router''s own (fault router, stage conversation); model_failed, a model vendor failed: the agent left the call or answered no turn (fault vendor, stage conversation); model_config_refused, the model failed on the customer''s own key or model, or refused a setting, and the agent answered no turn (fault customer_config, stage conversation); model_no_credit, the credit or spend limits refused the model''s work, and the agent answered no turn (fault customer_credit, stage conversation).'
+      description: 'The reason why the session ended. Each reason has a fault and a stage: agent_hangup, the agent hung up (fault none, stage conversation); transferred, the agent handed the caller to a person (fault none, stage conversation); hangup, the caller left (fault caller, stage conversation); alone, only the agent was connected to the call for too long (fault caller, stage conversation); max_duration, the voice session reached its maximum duration (fault none, stage conversation); idle, the voice session was idle for too long (fault caller, stage conversation); start, nobody joined the phone call in time (fault carrier, stage ringing); unanswered, the call placed was never answered (fault caller, stage ringing); voicemail, an answering machine picked up the call placed, and the agent left its message or hung up (fault none, stage ringing); closed, the session was closed through the API, or replaced by a newer one (fault none, stage conversation); shutdown, the router ended the session as it shut down (fault router, stage conversation); agent_failed, the agent left the call or answered no turn for a failure of the router''s own (fault router, stage conversation); model_failed, a model vendor failed: the agent left the call or answered no turn (fault vendor, stage conversation); model_config_refused, the model failed on the customer''s own key or model, or refused a setting, and the agent answered no turn (fault customer_config, stage conversation); model_no_credit, the credit or spend limits refused the model''s work, and the agent answered no turn (fault customer_credit, stage conversation).'
       enum:
         - agent_hangup
         - transferred
         - hangup
+        - alone
+        - max_duration
+        - idle
         - start
         - unanswered
         - voicemail
@@ -10206,6 +10303,7 @@ components:
             - low
             - medium
             - high
+            - max
           type: string
         tts:
           type: string
@@ -10970,6 +11068,10 @@ components:
         call:
           $ref: '#/components/schemas/SessionCall'
           description: An existing Stream call for the agent to join, in the Stream app of the session. Only a server-side caller can set it. By default, the agent joins the call that voice used last. If voice used no call, the agent joins the call agent:<session id>. You cannot set it for a phone session or a socket session.
+        max_duration_seconds:
+          description: The maximum duration of this voice call in seconds before the router ends it automatically. Only a server-side caller can set it. By default, the call keeps the limit of the session or agent config (1800 seconds). The value 0 means unlimited.
+          minimum: 0
+          type: integer
       type: object
     StatsBucket:
       properties:
@@ -11414,6 +11516,9 @@ components:
             $ref: '#/components/schemas/LeftOutConnector'
           maxItems: 64
           type: array
+        limits:
+          $ref: '#/components/schemas/AgentLimits'
+          description: Safety limits on concurrent sessions, voice session duration, and voice idle timeout. It replaces all stored limits. With an empty object, the router resets every limit to its default. If you do not set it, the stored limits do not change.
         llm:
           description: The model that answers in the conversation, as a provider/model or a shortcut.
           type: string
@@ -12380,11 +12485,6 @@ components:
     TtsOptions:
       description: Options for a text-to-speech voice. If you set an option that only some models support, the router selects only a model that supports it.
       properties:
-        chunk_schedule:
-          description: A chunk schedule for a live voice, as character counts. If you set it, the router selects only a model that supports a chunk schedule.
-          items:
-            type: integer
-          type: array
         data_policy:
           $ref: '#/components/schemas/DataPolicy'
         emotion:
@@ -12621,6 +12721,10 @@ components:
         llm:
           description: The LLM, as provider/model or a capability shortcut.
           type: string
+        max_duration_seconds:
+          description: 'Maximum duration of a voice call on this session in seconds, measured from when voice started. 0 means unlimited and cancels any active duration timer. Server-side only: a device sending it is refused with a 403.'
+          minimum: 0
+          type: integer
         max_output_tokens:
           type: integer
         pinned:
@@ -12641,6 +12745,7 @@ components:
             - low
             - medium
             - high
+            - max
           type: string
         title:
           type: string
@@ -12705,6 +12810,105 @@ components:
           type: string
       required:
         - name
+      type: object
+    UsageDay:
+      properties:
+        app_id:
+          description: The ID of the app.
+          type: string
+        audio_ms:
+          description: The audio processed or produced, in milliseconds.
+          format: int64
+          type: integer
+        byok:
+          description: If true, the work ran on the organization's own provider key.
+          type: boolean
+        cache_write_input_tokens:
+          description: The input tokens written to the provider's cache.
+          format: int64
+          type: integer
+        cached_input_tokens:
+          description: The input tokens read from the provider's cache.
+          format: int64
+          type: integer
+        characters:
+          description: The characters processed, such as text sent to a voice model.
+          format: int64
+          type: integer
+        charged_micros:
+          description: What the organization was charged for the billable work, in micros of a US dollar.
+          format: int64
+          type: integer
+        day:
+          description: The UTC day, as YYYY-MM-DD.
+          format: date
+          type: string
+        input_tokens:
+          description: The input tokens, without cached input tokens and tokens written to the cache.
+          format: int64
+          type: integer
+        meter:
+          description: The kind of work, such as llm, stt, tts, sts or phone.
+          type: string
+        model:
+          description: The model that did the work. It is empty for work that has no model.
+          type: string
+        organization_id:
+          description: The ID of the organization.
+          type: string
+        organization_tier:
+          description: The tier recorded on the events, such as verified or not-verified, or default when none was known. A day with events of more than one tier has one item for each tier.
+          type: string
+        output_tokens:
+          description: The output tokens.
+          format: int64
+          type: integer
+        provider:
+          description: The provider that did the work. It is empty for work that has no provider.
+          type: string
+        requests:
+          description: The number of usage events.
+          format: int64
+          type: integer
+        vendor_cost_micros:
+          description: What the provider charged for all the work, billable or not, in micros of a US dollar.
+          format: int64
+          type: integer
+      required:
+        - organization_id
+        - app_id
+        - day
+        - meter
+        - provider
+        - model
+        - byok
+        - organization_tier
+        - charged_micros
+        - vendor_cost_micros
+        - input_tokens
+        - cached_input_tokens
+        - cache_write_input_tokens
+        - output_tokens
+        - audio_ms
+        - characters
+        - requests
+      type: object
+    UsageDayPage:
+      properties:
+        has_more:
+          description: If true, another page follows and next_cursor is set.
+          type: boolean
+        items:
+          description: One item for each day, organization, app, meter, provider, model, byok and organization tier, sorted by day, then organization, then app, then meter, then provider, then model, then byok, then organization tier.
+          items:
+            $ref: '#/components/schemas/UsageDay'
+          type: array
+        next_cursor:
+          description: The cursor of the next page. Set it as cursor, with the same from, to and organization_tier. It is absent on the last page.
+          type: string
+      required:
+        - items
+        - has_more
       type: object
     UsageEvent:
       description: A unit of work that the router recorded for the organization.
@@ -13864,12 +14068,12 @@ paths:
         The first frame of the client must be `start`, in 30 seconds or less. A frame without `type` is also a start frame. It must set `target`, the `target` of the option block of the modality (for example `stt.target`) or `config_id`. `config_id` is the ID or the name of a stored router config. A value in the frame replaces the value of the config, field by field. The frame can have the option block of the modality: `stt` (`SttOptions`), `tts` (`TtsOptions`), `llm` (`LlmOptions`) or `sts` (`StsOptions`). It can also have `voice` (tts, sts), `languages` (stt, tts, sts), `keyterms` (stt), `sample_rate` (stt, sts), `tools` (sts), `agent_id`, `call_id` and `tags`. `keyterms` must have 100 items or fewer. `agent_id` and `call_id` link the work to a conversation. `tags` are your own cost labels. Then the router sends `started` with `provider` and `model`.
         For stt, the client sends binary frames of PCM16 mono audio at `sample_rate`. The default `sample_rate` is 16000. The router ignores text frames from the client. It sends `transcript` frames with `text`, `final`, `confidence`, `language`, `speaker`, `provider`, `model`, `processing_time_ms` and `audio_duration_ms`. If the model fails, the router can give the session to the next model. Then it sends `started` again with the `provider` and `model` of the next model.
         For tts, the client sends `speak` frames with `text` and optional `id`, `final`, `voice` and `language`. `id` must have 128 bytes or fewer. `final` defaults to true. To send an utterance in pieces, use the same `id` and set `final` to false on each piece before the last piece. An `interrupt` frame stops the speech. `started` also has `streaming`, and `voice` if the router knows the voice. The router sends the audio as binary frames. Each binary frame starts with an 8-byte little-endian header: the sample rate as a uint32, the channel count as a uint16 and 2 reserved bytes. PCM16 samples follow the header. After each utterance, the router sends `synthesis_complete` with `id`, `provider`, `model`, `characters`, `audio_duration_ms`, `time_to_first_byte_ms`, `synthesis_time_ms` and `interrupted`.
-        For llm, the client sends `respond` frames. Each frame has an `id` and the fields of one response: `instructions`, `messages`, `tools`, `tool_choice`, `max_output_tokens`, `temperature`, `reasoning_effort`, `format`, `verbosity`, `store`, `previous_response_id`, `conversation`, `prompt_cache_key` and `metadata`. A field that the frame does not set gets the value of the llm block of the start frame or of the config. The format json_schema is not available on the socket: the router uses text. `started` also has `tool_history: true`. For each response, the router sends `delta` and `reasoning_delta` frames, and one `complete` frame at the end. `complete` has `status` (`completed`, `incomplete`, `failed` or `cancelled`), `incomplete_reason`, `text`, `tool_calls`, the token counts and `time_to_first_token_ms`. An `interrupt` frame with `response_ids` stops those responses. A stopped response ends with a `complete` frame with the status `cancelled`, and the router bills the part of the response that the model produced.
+        For llm, the client sends `respond` frames. Each frame has an `id` and the fields of one response: `instructions`, `messages`, `tools`, `tool_choice`, `max_output_tokens`, `temperature`, `reasoning_effort`, `format`, `verbosity`, `store`, `previous_response_id`, `conversation`, `prompt_cache_key` and `metadata`. A frame for a Claude model may also have `anthropic_beta`, `thinking` and `context_management`, which the router sends to Anthropic as given, and a tool may have `defer_loading`. The router sends only the betas it supports and ignores the rest. A `system` message after the first turn stays a system turn on a Claude model that follows one. Sonnet 5.5 follows one only when `anthropic_beta` has `per-turn-control-2026-07-01`; without it the router tells the message on the user's side. When a DeepSeek model, or a Kimi or GLM model on Baseten, thinks, `complete` has its reasoning as a block with the signature `plain`, and the router sends such blocks back to that model. When a frame for an OpenAI model has a `reasoning_effort` other than `none`, `complete` has each of its reasoning items as a block with no text whose signature starts with `openai:`, and the router sends such blocks back to OpenAI. With `thinking` of the type `enabled`, `budget_tokens` limits the reasoning tokens of a DeepSeek model that thinks. A field that the frame does not set gets the value of the llm block of the start frame or of the config. The format json_schema is not available on the socket: the router uses text. `started` also has `tool_history: true`. For each response, the router sends `delta` and `reasoning_delta` frames, and one `complete` frame at the end. `complete` has `status` (`completed`, `incomplete`, `failed` or `cancelled`), `incomplete_reason`, `text`, `tool_calls`, the token counts and `time_to_first_token_ms`. An `interrupt` frame with `response_ids` stops those responses. A stopped response ends with a `complete` frame with the status `cancelled`, and the router bills the part of the response that the model produced.
         `messages[].content` is a string or a list of parts: `[{type: text|image_url, ...}]`. An image part has `image_url: {url, detail}`. `url` is an HTTP(S) URL or a data URI. Available values of `detail`: "auto", "low", "high". Use the target `vlm` to select a model that accepts images. If the model does not accept images, the router sends an `error` frame and does not bill the response. A message with the role `assistant` can have `tool_calls: [{id, name, arguments, signature}]`. `arguments` is a JSON string. A message with the role `tool` must have `tool_call_id`.
-        A message with the role `assistant` can also have `reasoning: [{text, signature, redacted, after_tool_calls, after_text}]`. Send the list from the `complete` frame of that response without changes. Only the provider anthropic uses it. The other providers ignore it. `after_tool_calls` is the number of tool calls before the block. For a block before the first tool call, `after_text` is the number of bytes (UTF-8) of the text before the block. The router refuses a position that the message does not have, and blocks that are not in order. Also send the earlier part of the conversation without changes: the same instructions, tools and earlier messages, with new turns only at the end. If it changes, Claude can refuse the request or reply with old reasoning. A provider that signs its reasoning also sends a `reasoning` frame `{id, block}` when each block ends. Use these frames only to show the reasoning. For a replay, use only the blocks in `complete`. `complete` has only the blocks that the router can put back in the correct position, and no blocks for a failed response.
+        A message with the role `assistant` can also have `reasoning: [{text, signature, redacted, after_tool_calls, after_text}]`. Send the list from the `complete` frame of that response without changes. Only the provider anthropic uses it, deepseek and baseten (Kimi and GLM) their `plain` blocks, and openai its `openai:` blocks. The other providers ignore it. `after_tool_calls` is the number of tool calls before the block. For a block before the first tool call, `after_text` is the number of bytes (UTF-8) of the text before the block. The router refuses a position that the message does not have, and blocks that are not in order. Also send the earlier part of the conversation without changes: the same instructions, tools and earlier messages, with new turns only at the end. If it changes, Claude can refuse the request or reply with old reasoning. A provider that signs its reasoning also sends a `reasoning` frame `{id, block}` when each block ends. Use these frames only to show the reasoning. For a replay, use only the blocks in `complete`. `complete` has only the blocks that the router can put back in the correct position, and no blocks for a failed response.
         For sts, the client sends binary frames of PCM16 mono audio at `sample_rate`. The default `sample_rate` is 16000. `started` also has `sample_rate`, the sample rate of the audio of the model. The router sends the voice of the model as binary frames. Each binary frame starts with a 16-byte little-endian header: the sample rate as a uint32, the channel count as a uint16, the header version as a uint16, the generation of the reply as a uint32 and the chunk index as a uint32. PCM16 samples follow the header. Use the generation to drop the audio of a reply that `response_complete` reported as interrupted. The router also sends `speech_started` and `speech_stopped` when the model hears the caller start or stop speaking, with `segment_id` and the audio offsets if the model gives them. It sends `input_transcript` and `output_transcript` for what the model heard and said. Each has `mode`, `text` and `group_closed`, and `segment_id`, `event_id`, `revision`, `snapshot`, `provider_finality`, `capture_status`, `start_ms` and `end_ms` if the model gives them. For each reply, it sends `response_started` (`id`, `generation`) and `response_complete` (`id`, `generation`, `text`, `interrupted` and the token counts). It sends `tool_call` (`id`, `response`, `name`, `arguments`) when the model calls a function, `tool_cancel` (`ids`) when the model cancels calls, and `session_expiring` (`time_left_ms`) before the vendor ends the session.
         On sts, the client can send these JSON frames. To send a typed turn, send `text` with `text`. To change the session, if the model allows it, send `instructions` with `instructions`, or `tools` with `tools`. For a model that accepts images, send `frame` with `image_url`, an image as a data URI. To answer a call, send `tool_result` with `tool_call_id` and `output` or `error`. The output must be text. To give the progress of a running call, send `tool_update` with `tool_call_id`, `text` and optional `verbatim`. To hold a call that the model still waits for, send `tool_hold` with `tool_call_id`: the router answers `tool_held` (`id`), or `tool_cancel` if the model does not wait for the call. To stop the reply, send `interrupt` with optional `played_ms`. `played_ms` is the part of the reply that the listener heard, in milliseconds. If the model cannot do the action of a frame, the router sends an `error` frame. The router sends a WebSocket ping every 45 seconds. If the client does not answer for 90 seconds, the router ends the session.
-        Every `error` frame has `error` (the message), `code`, `error_type` and an empty `doc_url` (deprecated), with the values of the HTTP response to the same failure. An error of a model also has `context` and `fatal`. For tts, llm and sts, it also has `id`. A failed model has the code `model_failed` (`unavailable`). A failed database or network has the code `unavailable` (`unavailable`). Any other failure of the router has the code `internal_error` (`internal`). A response that the prompt injection screen refused has the code `prompt_injection`, and its `complete` frame has the status `failed`. A refusal about money has a code such as `account_suspended` (`permission`), or `insufficient_credits`, `system_limit_reached` or `spend_limit_reached` (`payment_required`). `account_suspended` applies to every model. The other codes apply only to a model that costs money.
+        Every `error` frame has the fields `error` (the message), `code`, `error_type` and `doc_url`. Each field has the value of the matching field in the HTTP response to the same failure. An error of a model also has `context` and `fatal`. For tts, llm and sts, it also has `id`. A failed model has the code `model_failed` (`unavailable`). A failed database or network has the code `unavailable` (`unavailable`). Any other failure of the router has the code `internal_error` (`internal`). A response that the prompt injection screen refused has the code `prompt_injection`, and its `complete` frame has the status `failed`. A refusal about money has a code such as `account_suspended` (`permission`), or `insufficient_credits`, `system_limit_reached` or `spend_limit_reached` (`payment_required`). `account_suspended` applies to every model. The other codes apply only to a model that costs money.
         After the router reads the config and the tags of the start frame, the last frame is `closed`. Then the router closes the socket with 1000. After a failure, the close code is 1008 if the router refused the routing request, for example an unknown target, or if the refusal is about money. For other failures, the close code is 1011, also for a refused start frame and an unknown `config_id`. The close reason is the `code` of the failure.
         A settled `transcript`, a `synthesis_complete`, a `complete` and a `response_complete` have `cost_micros`: the cost of that turn, utterance or response, in millionths of a US dollar. A cost that the router records when the socket closes is on no frame, for example the last audio of a transcriber. When the balance of the organization goes down to `low` or `exhausted`, the router sends a `balance` frame with `balance_micros` and `warning`. These are the values of the X-Stream-Balance-Micros and X-Stream-Balance-Warning headers of an HTTP response. The router sends the frame one time for each change of state, and immediately after `started` if the balance is already in that state.
         The socket serves only stt, tts, llm and sts. For another modality, the response is a 400. Use `/v1/search` for search. A client device cannot call it.
@@ -16112,7 +16316,7 @@ paths:
       summary: Get a connection
   /v1/agents/connections/{id}/authorizations:
     post:
-      description: 'Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token only from that origin. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. A client device cannot call it.'
+      description: 'Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.'
       operationId: createAuthorization
       parameters:
         - description: The ID of the connection.
@@ -16153,6 +16357,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
         "500":
           $ref: '#/components/responses/InternalError'
         "503":
@@ -16160,7 +16370,7 @@ paths:
       summary: Start a consent
   /v1/agents/connections/{id}/credentials:
     put:
-      description: Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+      description: Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
       operationId: putConnectionCredentials
       parameters:
         - description: The ID of the connection.
@@ -16333,7 +16543,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The connection is not connected
+          description: The connection is not connected, or the connector no longer takes the owner.type of the connection
         "413":
           content:
             application/json:
@@ -16403,7 +16613,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The connection is not connected
+          description: The connection is not connected, or the connector no longer takes the owner.type of the connection
         "413":
           content:
             application/json:
@@ -16481,7 +16691,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The connection is not connected
+          description: The connection is not connected, or the connector no longer takes the owner.type of the connection
         "413":
           content:
             application/json:
@@ -16559,7 +16769,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The connection is not connected
+          description: The connection is not connected, or the connector no longer takes the owner.type of the connection
         "413":
           content:
             application/json:
@@ -16637,7 +16847,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The connection is not connected
+          description: The connection is not connected, or the connector no longer takes the owner.type of the connection
         "413":
           content:
             application/json:
@@ -16661,7 +16871,7 @@ paths:
       summary: Call the provider of a connection (PUT)
   /v1/agents/connections/{id}/token:
     post:
-      description: Returns the current access credential of a connection, for direct calls from your backend to the provider. For an oauth2_code connection, it is the OAuth access token, which the router renews first if it expires soon. For an api_key connection, it is the API key. An oauth2_code connection must have a grant that was issued to your own OAuth client, and this client must still be the OAuth client of the connector. Otherwise, and for other auth schemes, the response is a 403. If the connection has no credential, the response is a 409. The router records each export in the connector audit as token_export. A client device cannot call it.
+      description: Returns the current access credential of a connection, for direct calls from your backend to the provider. For an oauth2_code connection, it is the OAuth access token, which the router renews first if it expires soon. For an api_key connection, it is the API key. An oauth2_code connection must have a grant that was issued to your own OAuth client, and this client must still be the OAuth client of the connector. Otherwise, and for other auth schemes, the response is a 403. If the connection has no credential, the response is a 409. If the connector no longer takes the owner.type of the connection, the response is a 409. The router records each export in the connector audit as token_export. A client device cannot call it.
       operationId: exportConnectionToken
       parameters:
         - description: The ID of the connection.
@@ -16817,7 +17027,7 @@ paths:
       summary: Approve the tools of a connection again
   /v1/agents/connections/{id}/validate:
     post:
-      description: 'Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. A client device cannot call it.'
+      description: 'Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.'
       operationId: validateConnection
       parameters:
         - description: The ID of the connection.
@@ -16858,6 +17068,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
         "500":
           $ref: '#/components/responses/InternalError'
         "503":
@@ -17188,11 +17404,11 @@ paths:
       description: |-
         Creates an event destination: a URL that gets the raw provider events of the connector. The router forwards only the events of a provider app of your app, for example your Slack app. A connector can have 3 event destinations or fewer. The response contains the signing secret of the destination. No other response contains it.
 
-        The router sends each event as a POST with the body, the Content-Type and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them: for Slack, until X-Slack-Request-Timestamp is 5 minutes old. A later send, for example a retry after 5 min, has only the Content-Type header of the provider: verify it with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
+        The router sends each event as a POST. It has the body, the Content-Type, and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again. It sends it after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them. For Slack, this is until X-Slack-Request-Timestamp is 5 minutes old. A later send has only the Content-Type header of the provider, for example a retry after 5 min. Verify such a send with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
 
-        A Slack reply that does not mention the bot, in a thread that the agent is not in yet, is unhandled when it arrives. If the mention that starts the thread arrives in the next 10 minutes, for example a Slack retry of the mention, the agent also answers the reply. The router does not take back the forward. The router sends no event to report that the agent answered the reply.
+        A Slack reply that does not mention the bot can arrive before the agent joins the thread. Such a reply is unhandled when it arrives. The mention that starts the thread can arrive in the next 10 minutes, for example as a Slack retry. Then the agent also answers the reply. The router does not cancel the event that it sent for the reply. The router sends no event to report that the agent answered the reply.
 
-        With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The forward value of the destination has no effect on these events. The balance includes only finished work, so it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization (a top-up, a grant, a refund or an adjustment), the router can send the events again. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
+        With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The `forward` field of the destination has no effect on these events. The balance includes only finished work. For this reason, it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization, the router can send the events again. Such a change is a top-up, a grant, a refund or an adjustment. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
 
         A client device cannot call it.
       operationId: createConnectorEventDestination
@@ -17772,7 +17988,7 @@ paths:
       summary: Finish a consent
   /v1/agents/connectors/oauth/launch/{id}:
     get:
-      description: Returns the page at the launch_url of an authorization. A page of the origin of the return_url opens it in a popup. If the consent has no return_url, the dashboard opens it. If the return_url uses the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token>. The page waits for the handoff token from that origin, sends it to the router, and opens the authorize URL of the provider. If the authorization does not exist, or if it expired or ended, the page is the dashboard page. It has no authentication. The browser of the person opens it.
+      description: Returns the page at the launch_url of an authorization. A page of the origin of the return_url opens it in a popup. If the consent has no return_url, the dashboard opens it. If the return_url uses the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token>. If the return_url uses http on a loopback host, the page also takes the token from launch_url#handoff_token=<handoff_token>. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The page waits for the handoff token from that origin, sends it to the router, and opens the authorize URL of the provider. If the authorization does not exist, or if it expired or ended, the page is the dashboard page. It has no authentication. The browser of the person opens it.
       operationId: getConnectorLaunchPage
       parameters:
         - description: The ID of the authorization.
@@ -17981,9 +18197,17 @@ paths:
   /v1/agents/guests:
     post:
       description: |-
-        Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID, a Stream token with the role guest for the chat and video SDKs, and a refresh_secret to get a new token after this token expires. For the router, a guest is a normal end user: the sessions of a guest belong only to the guest. But a guest ID is not a secret: it is the author of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to three callers only. These callers are the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
-        A refresh_secret works once. If a used secret comes again within 30 seconds of its use, the router creates a new guest, and the current secret of the guest continues to work. If a used secret comes again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if the guest has a secret that has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
-        Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter, unless the app turned off anonymous callers. In proxy mode, a page can call it with an anonymous token that has app_id. If the app turned off guests, or the organization is suspended, the response is a 403. One IP address can create 60 new guests of an app in an hour, and the router counts an IPv6 address by its /64. The router does not count the requests of the app backend. A client device can call it.
+        Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID and a Stream token with the role guest. The token is for the chat and video SDKs. The response also has a refresh_secret, to get a new token after this token expires.
+
+        For the router, a guest is a normal end user. The sessions of a guest belong only to the guest. But a guest ID is not a secret. The guest ID is the author ID of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to these three callers only: the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
+
+        A refresh_secret works once. If a caller sends a used secret again within 30 seconds of its use, the router creates a new guest. The current secret of the guest continues to work. If a caller sends a used secret again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if a secret of the guest has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
+
+        Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter. If the app disables anonymous callers, a page cannot do this. In proxy mode, a page can call it with an anonymous token that has app_id. If the app disables guests or the organization is suspended, the response is a 403.
+
+        One IP address can create 60 new guests of an app in an hour. The router counts an IPv6 address by its /64. The router does not count the requests of the app backend.
+
+        A client device can call it.
       operationId: createGuestUser
       requestBody:
         content:
@@ -19856,14 +20080,24 @@ paths:
   /v1/agents/sessions:
     post:
       description: |-
-        Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call. The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
-        If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the session cannot set call: the response is a 403 forbidden.
-        For a server-side caller, each connection in connector_bindings must be a connection of the user in the user_id claim of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the session leaves the binding out and sends a connector_unavailable event (no_selection).
-        The router stores instructions only for the running session. A fork that sets config_id and a fork of a session that does not run now use the instructions of the agent config. So does a text session that continues in another router process.
-        If the session starts with a floor_control model, it uses that model again when it opens again. Otherwise, it uses the floor_control of the agent config at that time.
-        The session stores return_url, also for a continued session and a fork.
+        Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call.
+
+        The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
+
+        If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the request cannot set call. Then the response is a 403 forbidden.
+
+        For a server-side caller, each connection in connector_bindings must be a connection of the user_id of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the router leaves the binding out. The router sends a connector_unavailable event (no_selection).
+
+        The router stores instructions only for the running session. A fork that sets config_id uses the instructions of the agent config. A fork of a session that does not run now also uses them. A text session that continues in another router process also uses them.
+
+        If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
+
+        The router stores return_url for a new session, a continued session and a fork.
+
         With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
-        For phone.voicemail: if the vendor gives no verdict and nobody speaks to the agent for 40 seconds after the answer, the call counts as a machine. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+
+        With phone.voicemail, the vendor can give no verdict for a call. Then the router treats the call as a machine if nobody speaks to the agent in the 40 seconds after the answer. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+
         A client device can call it.
       operationId: createSession
       requestBody:
@@ -19904,6 +20138,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: A session with this ID already exists, another session has the conversation open, or the call of the phone session ended with no answer (call_unanswered)
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The agent config has reached its maximum concurrent sessions limit (concurrency_limited)
         "500":
           $ref: '#/components/responses/InternalError'
         "503":
@@ -20151,11 +20391,11 @@ paths:
         The router sends `speaking` when a person starts to hear an utterance. It has `turn_id`, `synthesis_id`, `text` (the text that the router sent to the voice for the utterance until then), `at` and `delay_ms`. `at` is the time of the first audible frame on the track of the call. If the router reports the utterance before the track plays it, `delay_ms` is the expected time from `at` until the person hears it. The router sends `spoke` when the synthesis of an utterance ends. It has `turn_id`, `synthesis_id`, `characters`, `audio_duration_ms` and `time_to_first_byte_ms`. It comes after the `speaking` of the utterance. `interrupted` has `turn_id`. If the person heard part of the utterance, it also has `synthesis_id` and `heard_ms`, the milliseconds of the utterance that the person heard. All character counts on this socket are in Unicode code points.
         `speaking`, `spoke` and `interrupted` can have `message_start` and `message_end`: the start and end of the text of the utterance in the Chat message of the reply, in Unicode code points. The Chat message is the message whose `turn_id` is the turn. Its text is not the same as the text of the voice: for example, directions for the voice and held sentences can be in one text and not in the other. The text of a streaming voice grows while the router sends it more text. The frames do not have the offsets if the router does not know them.
         `task_settled` has `files`: the files that the code of the work returned, each with `name`, `mime_type`, `url` and `size`. In a persistent conversation, the router uploads them to the channel and attaches them to the reply. `tool_started` has `tool_call_id`, `tool`, `turn_id` and `started_at`, and `pre_speech` if the connector binding of the tool sets it in its policy. `tool_ran` has `tool_call_id`, and `files` for `run_code`, as on `task_settled`. A `decision` frame is one decision of the conversation, with the fields of a CallEvent. The decisions show why the call went as it did. The router also stores them: for a call that ended, get them from `/v1/agents/calls/{id}/events`.
-        Each `error` frame has `error` (the message), `code`, `error_type` and an empty `doc_url` (deprecated), with the values of the HTTP response to the same failure. Most `error` frames also have `context`, for example `tool` or `command`. A failed model has the code `model_failed`. A failed database or network has the code `unavailable`. Any other failure of the router has the code `internal_error`. If the prompt injection screen refuses a turn, the `error` frame has the code `prompt_injection`, and the `responded` of the turn has empty text: the text that the router streamed before the decision is not the answer.
+        Each `error` frame has the fields `error` (the message), `code`, `error_type` and `doc_url`. Each field has the value of the matching field in the HTTP response to the same failure. Most `error` frames also have `context`, for example `tool` or `command`. A failed model has the code `model_failed`. A failed database or network has the code `unavailable`. Any other failure of the router has the code `internal_error`. If the prompt injection screen refuses a turn, the `error` frame has the code `prompt_injection`, and the `responded` of the turn has empty text: the text that the router streamed before the decision is not the answer.
         The router sends `connector_unavailable` when the session opens without an optional connector binding. It has `name` (the alias of the binding), `connector_id` and `reason`. Available reasons: "no_selection", "shared_session", "caller_unverified", "connection_unavailable", "provider_mismatch", "needs_reauthorization", "credential_rejected", "not_connected", "open_failed", "tool_unavailable", "selection_dropped". With credential_rejected, the provider rejected the token or key of a bearer or api_key connection, or the connection uses a connector revision that is marked broken. Only new credentials for the connection fix it, so the router offers no login. With selection_dropped, a fork or a reopened chat has a selection for an alias that its config does not declare now. Each watcher gets these frames when it attaches.
-        The router sends `connector_scope_required` when it refuses a connector tool call and starts a step-up consent. The connection of the caller does not have the access that the provider asked for (insufficient_scope or a claims challenge). The frame has `name` (the alias of the binding), `connector_id`, `connection_id`, `scopes` (the access that the provider asked for, empty for a claims challenge), `authorization_id`, `launch_url`, `handoff_token` and `expires_at`. A page with the origin of the `return_url` of the session opens `launch_url` in a popup and posts `handoff_token` to it, as for `createAuthorization` with that `return_url`. For a session with no `return_url`, the dashboard does this. The launch page accepts the handoff only from that origin. After the consent, the browser goes to the `return_url` of the session, or to the dashboard. The old grant works until the step-up succeeds. After it, the same call works in the same session. While the step-up is open, the router sends no second frame for calls that it refuses for the same access.
+        The router sends `connector_scope_required` when it refuses a connector tool call and starts a step-up consent. The connection of the caller does not have the access that the provider asked for (insufficient_scope or a claims challenge). The frame has `name` (the alias of the binding), `connector_id`, `connection_id`, `scopes` (the access that the provider asked for, empty for a claims challenge), `authorization_id`, `launch_url`, `handoff_token` and `expires_at`. A page with the origin of the `return_url` of the session opens `launch_url` in a popup and posts `handoff_token` to it, as for `createAuthorization` with that `return_url`. For a session with no `return_url`, the dashboard does this. The launch page accepts the handoff from that origin, or, for a native app or a loopback http `return_url`, from the fragment of `launch_url`. After the consent, the browser goes to the `return_url` of the session, or to the dashboard. The old grant works until the step-up succeeds. After it, the same call works in the same session. While the step-up is open, the router sends no second frame for calls that it refuses for the same access.
         A persistent text session also sends `conversation_updated`, with `conversation_id` and the full `message`, for example `id`, `request_id`, `question_id`, `role`, `text`, `state`, `response_started_at`, `state_started_at`, `finished_at`, `duration_ms`, `saved`, `persistence_error`, `refused` (true on a reply that the prompt injection screen refused), `blocked` (on a reply that is the refusal of a guardrail: the `kind` of the guardrail) and `attachments`. Available states: "thinking", "queued", "tools", "writing", "completed", "failed", "cancelled", "interrupted". Each tool_calling attachment has `tool_call_id`, `name`, `title`, `status`, `phase`, `summary`, `started_at` (it does not change), `execution_started_at`, `finished_at` and `duration_ms`.
-        A connector_authorization attachment shows that the person must connect a connector binding that the reply needs, with their own account. It has `name` (the alias of the binding), `connector_id`, `connection_id`, `authorization_id`, `title`, `launch_url`, `handoff_token` and `expires_at`. A page opens `launch_url` as for `connector_scope_required`. After the person logs in, the router sends the message again with the status connected and no `handoff_token`, and the agent continues. The call that needs the login waits on its own ai_tool_call step in `parts`: the status is awaiting_authorization, `target_user_id` is the caller, and `authorization` has the type oauth, with `provider` (the connector ID), `provider_name`, `title`, `message`, `url` (the launch page), `handoff_token` and `expires_at`. A page with the origin of the `return_url` opens `url` and posts `handoff_token` to it. A native app opens `url#handoff_token=<handoff_token>` in its web authentication sheet. After the connection, the step runs again with `authorization.status` connected and no `handoff_token`, and the call runs in the same reply. The login is declined if the client sends a `tool_approval` with the `tool_call_id` and `allowed` false, or if the person refuses at the provider. A consent that ends without a connection for another reason, for example with another account, is failed. A consent that does not end before `expires_at` is expired. In each of these cases, the step is cancelled, `authorization.status` has the reason, and the call does nothing.
+        A connector_authorization attachment shows that the person must connect a connector binding that the reply needs, with their own account. It has `name` (the alias of the binding), `connector_id`, `connection_id`, `authorization_id`, `title`, `launch_url`, `handoff_token` and `expires_at`. A page opens `launch_url` as for `connector_scope_required`. After the person logs in, the router sends the message again with the status connected and no `handoff_token`, and the agent continues. The call that needs the login waits on its own ai_tool_call step in `parts`: the status is awaiting_authorization, `target_user_id` is the caller, and `authorization` has the type oauth, with `provider` (the connector ID), `provider_name`, `title`, `message`, `url` (the launch page), `handoff_token` and `expires_at`. A page with the origin of the `return_url` opens `url` and posts `handoff_token` to it. A native app opens `url#handoff_token=<handoff_token>` in its web authentication sheet. A CLI's local page, on a loopback http `return_url` (localhost, 127.0.0.0/8 or [::1]), opens `url#handoff_token=<handoff_token>` in the browser. After the connection, the step runs again with `authorization.status` connected and no `handoff_token`, and the call runs in the same reply. The login is declined if the client sends a `tool_approval` with the `tool_call_id` and `allowed` false, or if the person refuses at the provider. A consent that ends without a connection for another reason, for example with another account, is failed. A consent that does not end before `expires_at` is expired. In each of these cases, the step is cancelled, `authorization.status` has the reason, and the call does nothing.
         `tool_call.started`, `tool_call.progress` and `tool_call.finished` (`ToolCallState`) give the state of a call for a client to show, for each call, also for a call that another watcher runs. Each frame has the full state of the call: store only the last frame for each `tool_call_id`.
         The client sends `tool_result`, `tool_hold`, `tool_update` and `tool_approval` about tool calls, and `say`, `respond`, `interrupt` and `close` to act on the session. Only a server-side caller can send `say`. If a client device sends it, the router sends an `error` frame with the `context` `command`, does not say the text, and does not close the socket. A client device needs the permissions of `createResponse` to send `respond` or `interrupt`, the permissions of `stopSession` to send `close`, and the permissions of `answerConversationToolApproval` to send `tool_approval`. If the user does not have the permissions for a frame, the router sends an `error` frame with the code `permission_denied` only to the socket that sent the frame, and does not close the socket. If the user cannot read sessions, the router refuses the upgrade with a 403 and the code `permission_denied`. One socket message must be 5 MiB or smaller.
         In a session in Stream Chat, a `respond` command with `request_id` gets a `command_accepted` frame with a `command` receipt: `request_id`, `user_message_id`, `assistant_message_id`, `state` and `duplicate`. A personal persistent text session needs `request_id`. A retry with the same `request_id`, text and images gets the same IDs, and the model does not run again. If the content is different, the router sends an `error` frame. `respond` can have `images: [{url, detail}]`, as the `images` of `createResponse`. In a session in Stream Chat, the images of a command with `request_id` or with no text must be data URIs. The list must have 8 items or fewer. The router uploads them to the channel of the conversation and shows them on the message of the person. On a session that a dispatch worker opened for a message from a channel, the message is in the channel. The router writes and uploads nothing, and `user_message_id` is empty. A reused `request_id` gets a duplicate receipt, also with different text or images. After a restart, the router reports an interrupted command and does not run it again. For video, the router sends `get_video_frames` tool calls, and the client answers them with `tool_result`. The router does not add video frames to a turn automatically.
@@ -22136,8 +22376,8 @@ paths:
         Opens a voice session that sends its audio over this WebSocket. The session does not join a Stream call. OpenAPI cannot describe the frames after the upgrade. Each text frame is a JSON object with a `type`.
         The first frame of the client must be `start`, and it must arrive in 30 seconds. It has `session`, a `CreateSessionRequest`, and an optional `sample_rate`. The sample rate must be from 8000 to 192000. Defaults to 16000. The router checks `session` with the rules of `createSession`. You cannot set `call`. The session is always a voice session.
         The router answers with a `session` frame, which has the `Session` and the `sample_rate`. After it, the binary frames in the two directions are PCM16 mono audio at that rate: the audio of the person to the router, and the speech of the agent to the client, at the speed of a call. The router sends `cleared` when it discards speech that it sent before, because the person interrupted the agent. Tool calls and all other events go over the events socket of the session (`watchSession`).
-        If the router refuses the start, it sends an `error` frame and closes the socket with 1008. The frame has `error` (the message), `code`, `error_type` and an empty `doc_url` (deprecated). `code` and `error_type` are the `code` and `type` of the `createSession` response for the same refusal.
-        If the caller used all of the daily quota, the router refuses the upgrade with a 429 and `Retry-After`. A speech-to-speech session ends when the caller uses all of the daily quota. If the user cannot open a voice session, for example a guest, the router refuses the upgrade with a 403 and the code `permission_denied`.
+        If the router refuses the start, it sends an `error` frame and closes the socket with 1008. The frame has the fields `error` (the message), `code`, `error_type` and `doc_url`. The `code` field has the value of `code` in the `createSession` response for the same refusal. The `error_type` field has the value of `type` in that response. The `doc_url` field has the value of `doc_url` in that response.
+        If the caller used all of the daily quota, the router refuses the upgrade with a 429 and `Retry-After`. A speech-to-speech session ends when the caller uses all of the daily quota. If the user cannot open a voice session, the router refuses the upgrade with a 403 and the code `permission_denied`.
         The session ends when the socket closes or when the client sends `stop`. When the session ends, the router closes the socket. A client device can call it.
       operationId: openSocketSession
       responses:
@@ -22241,7 +22481,16 @@ paths:
           $ref: '#/components/responses/Unavailable'
       summary: Get the phone link of a user
     put:
-      description: Links a user of the app and a phone number as one person. After the link, the app chat of the person and their texts and calls from the number share one omni-channel with each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number each have access to the episode cards of the other. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls. The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, the earlier conversations of the number and a conversation in progress do not move from their omni-channel. The app chat of the user has no access to their cards. Otherwise, if the person already had an omni-channel for each, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on the SMS, WhatsApp or iMessage thread of the number gets none of the messages of the thread from before the link. If you set include_phone_history to true, the user reads all of the past of the number. If you set phone_history_since, the user reads the past of the number from that time. The user reads this past in the cards of the number and in the sessions on its threads. No message moves. If you set both include_phone_history true and phone_history_since, the response is a 400. With include_phone_history false and phone_history_since, phone_history_since applies. In an app, a user has one number, and a number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again with neither field, nothing changes. A new number replaces the old number, and the old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user. A client device cannot call it.
+      description: |-
+        Links a user of the app and a phone number as one person. After the link, the app chat of the person and the texts and calls from the number share one omni-channel. There is one omni-channel for each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number share their episode cards. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls.
+
+        The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, these rules apply. The earlier conversations of the number do not move to the shared omni-channel. A conversation in progress does not move either. The app chat of the user has no access to the cards of these conversations. If episode_cards is not record or on at the time of the link, and the app chat and the number each had an omni-channel before the link, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on a thread of the number gets no message from before the link. The thread is an SMS, WhatsApp or iMessage thread.
+
+        If you set include_phone_history to true, the user has access to all of the past of the number. If you set phone_history_since, the user has access to the past of the number from that time. The user has access to this past in the cards of the number and in the sessions on its threads. The router moves no message. You cannot set both include_phone_history to true and phone_history_since. If you do, the response is a 400. If include_phone_history is false and you set phone_history_since, phone_history_since applies.
+
+        In an app, a user has one number. A number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again and you set neither include_phone_history nor phone_history_since, nothing changes. A new number replaces the old number. The old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user.
+
+        A client device cannot call it.
       operationId: updateUser
       parameters:
         - description: The Stream user ID of the user in the app chat, from the token of the app.
@@ -23780,6 +24029,76 @@ paths:
       summary: Suspend the telephony of an app
       tags:
         - Staff
+  /v1/manage/credits:
+    get:
+      description: |-
+        Lists the credit entries of all organizations for each UTC day from `from` to `to`, summed by kind. Each item is one day, organization and kind, with the sum in micros of a US dollar and the number of entries. A day with no credit entries has no items. An entry counts on the UTC day its write started. A write that starts just before midnight and ends after it counts on the earlier day, so the total of a past day can still change.
+
+        If the deployment has no usage service, the response is a 400 with the code not_configured. If the usage service does not answer, the response is a 503.
+
+        Only Stream staff can call it, with a management JWT that has the scope `manage` or `activity:read`.
+      operationId: listCreditsByDay
+      parameters:
+        - description: The first UTC day, as YYYY-MM-DD.
+          explode: false
+          in: query
+          name: from
+          required: true
+          schema:
+            description: The first UTC day, as YYYY-MM-DD.
+            format: date
+            type: string
+        - description: The last UTC day, as YYYY-MM-DD. It must not be before from. The range between from and to must have 31 days or fewer.
+          explode: false
+          in: query
+          name: to
+          required: true
+          schema:
+            description: The last UTC day, as YYYY-MM-DD. It must not be before from. The range between from and to must have 31 days or fewer.
+            format: date
+            type: string
+        - description: The maximum number of items on the page. Defaults to 500.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            description: The maximum number of items on the page. Defaults to 500.
+            format: int64
+            maximum: 500
+            minimum: 1
+            type: integer
+        - description: The next_cursor of the previous page. Set the same from and to as for the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The next_cursor of the previous page. Set the same from and to as for the previous page.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditDayPage'
+          description: A page of the credit of all organizations per day
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "500":
+          $ref: '#/components/responses/InternalError'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+      security:
+        - ManageAuth:
+            - manage
+        - ManageAuth:
+            - activity:read
+      summary: List the credit of all organizations per day
+      tags:
+        - Staff
   /v1/manage/organizations/{organization_id}:
     put:
       description: |-
@@ -24913,6 +25232,86 @@ paths:
         - ManageAuth:
             - manage
       summary: List the teams of the organization
+      tags:
+        - Staff
+  /v1/manage/usage:
+    get:
+      description: |-
+        Lists the usage of all organizations for each UTC day from `from` to `to`. Each item is one day, organization, app, meter, provider, model, byok and organization_tier, with what the organization was charged and what the provider charged. A day with no usage has no items. The totals of a past day can still grow, because usage events can arrive after the day ends.
+
+        If the deployment has no usage service, the response is a 400 with the code not_configured. If the usage service does not answer, the response is a 503.
+
+        Only Stream staff can call it, with a management JWT that has the scope `manage` or `activity:read`.
+      operationId: listUsageByDay
+      parameters:
+        - description: The first UTC day, as YYYY-MM-DD.
+          explode: false
+          in: query
+          name: from
+          required: true
+          schema:
+            description: The first UTC day, as YYYY-MM-DD.
+            format: date
+            type: string
+        - description: The last UTC day, as YYYY-MM-DD. It must not be before from. The range between from and to must have 31 days or fewer.
+          explode: false
+          in: query
+          name: to
+          required: true
+          schema:
+            description: The last UTC day, as YYYY-MM-DD. It must not be before from. The range between from and to must have 31 days or fewer.
+            format: date
+            type: string
+        - description: Only the items of this tier. By default, the page has the items of every tier.
+          explode: false
+          in: query
+          name: organization_tier
+          schema:
+            description: Only the items of this tier. By default, the page has the items of every tier.
+            enum:
+              - verified
+              - not-verified
+            type: string
+        - description: The maximum number of items on the page. Defaults to 500.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            description: The maximum number of items on the page. Defaults to 500.
+            format: int64
+            maximum: 500
+            minimum: 1
+            type: integer
+        - description: The next_cursor of the previous page. Set the same from, to and organization_tier as for the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The next_cursor of the previous page. Set the same from, to and organization_tier as for the previous page.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageDayPage'
+          description: A page of the usage of all organizations per day
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "500":
+          $ref: '#/components/responses/InternalError'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+      security:
+        - ManageAuth:
+            - manage
+        - ManageAuth:
+            - activity:read
+      summary: List the usage of all organizations per day
       tags:
         - Staff
   /v1/manage/use-cases:
@@ -28779,3 +29178,358 @@ security:
   - BearerAuth: []
 servers:
   - url: http://localhost:8080
+x-error-codes:
+  - code: budget_moved
+    description: The policy has a `budget`. Spend limits replace budgets. Set spend limits with `/v1/spend/limits`.
+    status: 400
+  - code: campaign_not_ready
+    description: The campaign setup is not complete or not correct. Correct the campaign, then launch it again.
+    status: 400
+  - code: carded_session_to_native
+    description: The session started with episode cards, so it cannot change to a speech-to-speech model. Start a new session to use that model.
+    status: 400
+  - code: consent_required
+    description: Contact consent is required.
+    status: 400
+  - code: document_unreadable
+    description: The router cannot read a file, for example because the file has a password, is damaged, or has no text. Send a copy without a password, or a copy with a text layer.
+    status: 400
+  - code: image_unavailable
+    description: The router cannot get the image of the run, or the image is not a JPEG, PNG, WebP or GIF image. Make sure that the URL of the image is correct, or send a different image.
+    status: 400
+  - code: interval_too_short
+    description: The time of the run is too early. Set a later time.
+    status: 400
+  - code: invalid_config
+    description: The router cannot start a session with the agent config of the run. Correct the agent config.
+    status: 400
+  - code: invalid_expiry
+    description: The `expires_at` of the grant is not in the future, or the time is more than 366 days from now. Set a time in the future that is 366 days from now or earlier.
+    status: 400
+  - code: invalid_image
+    description: The data of an image is not a JPEG, PNG, WebP or GIF image. Send the image in one of those formats.
+    status: 400
+  - code: invalid_repeat
+    description: The router does not accept the `repeat` rule of the schedule. Correct the rule.
+    status: 400
+  - code: invalid_request
+    description: Bad request.
+    status: 400
+  - code: invalid_schedule
+    description: The schedule is not valid.
+    status: 400
+  - code: invalid_timezone
+    description: A timezone in the request is not in the IANA timezone database. Use an IANA name, for example `Europe/Amsterdam`.
+    status: 400
+  - code: invalid_usage_categories
+    description: The usage categories of the token are not correct. Correct the `usage_categories` and `team` claims of the token.
+    status: 400
+  - code: limit_above_parent
+    description: The spend limit is above a limit of its parent in the same interval. Set a lower amount.
+    status: 400
+  - code: missing_organization
+    description: The request does not select an organization. Use an API key of an organization, or a token with an `organization_id` claim.
+    status: 400
+  - code: no_oauth_client
+    description: The connector has no OAuth client, so the consent cannot start. Add a client, then start the consent again.
+    status: 400
+  - code: not_configured
+    description: This deployment does not have the feature that the request uses. `context.feature` contains the name of the feature.
+    status: 400
+  - code: phone_number_needs_address
+    description: The phone number requires a verified address. Select a different number.
+    status: 400
+  - code: prompt_injection
+    description: The input was refused as a prompt injection.
+    status: 400
+  - code: provider_takes_no_key
+    description: This deployment does not use the key of a customer for the provider.
+    status: 400
+  - code: schedule_in_past
+    description: The time of the schedule is in the past, or the schedule has no occurrence left. Set a time in the future.
+    status: 400
+  - code: schedule_too_far
+    description: A one-time schedule, or an `in` duration, is more than one year in the future. Set an earlier time.
+    status: 400
+  - code: tier_limit_reached
+    description: The work is above a tier limit of the organization. `context.limit` contains the name of the limit.
+    status: 400
+  - code: timezone_unknown
+    description: The request has no timezone, and the user and the agent config have no timezone. Set `timezone` in the schedule.
+    status: 400
+  - code: tool_not_configured
+    description: The request calls a function that is not in a tool group of the agent config. Add the function to a tool group under `tools` in the agent config.
+    status: 400
+  - code: use_team
+    description: Set the team with the `team` field, not with a `team:` category.
+    status: 400
+  - code: validation_failed
+    description: Validation failed. `exception_fields` lists each field that is not correct.
+    status: 400
+  - code: missing_customer
+    description: The credentials are missing or not correct, so the router cannot identify the app.
+    status: 401
+  - code: unauthenticated
+    description: Unauthorized.
+    status: 401
+  - code: insufficient_credits
+    description: Insufficient credits.
+    status: 402
+  - code: payment_required
+    description: Payment required.
+    status: 402
+  - code: spend_limit_reached
+    description: The organization used all of a spend limit.
+    status: 402
+  - code: system_limit_reached
+    description: The organization reached its hard spend limit for the day or the month.
+    status: 402
+  - code: top_up_required
+    description: The organization has only trial credit, and the work needs paid credit. Add credit to the organization.
+    status: 402
+  - code: account_suspended
+    description: The organization is suspended.
+    status: 403
+  - code: call_refused
+    description: The router refused the call or the transfer to this phone number.
+    status: 403
+  - code: forbidden
+    description: The caller cannot perform this action.
+    status: 403
+  - code: permission_denied
+    description: The token does not have the required permission.
+    status: 403
+  - code: sandbox_minutes_reached
+    description: The sandboxed app used all its call minutes for the day. The minutes are available again on the next day.
+    status: 403
+  - code: server_side_only
+    description: Only a backend can call this operation or set this field.
+    status: 403
+  - code: telephony_suspended
+    description: The telephony of the app is suspended.
+    status: 403
+  - code: verification_required
+    description: The organization is not verified. Verify it in the Stream dashboard.
+    status: 403
+  - code: wrong_region
+    description: The `routing_policy` of the app does not allow the region of the request. Send the request again to the URL in the `Stream-Region-URL` header.
+    status: 403
+  - code: not_found
+    description: Not found.
+    status: 404
+  - code: method_not_allowed
+    description: Method not allowed.
+    status: 405
+  - code: not_acceptable
+    description: Not acceptable. Set the `Accept` header to `application/json`.
+    status: 406
+  - code: branch_limit_reached
+    description: The maximum number of edit and regenerate points is reached for the conversation. Start a new chat to continue the conversation.
+    status: 409
+  - code: branch_too_long
+    description: The branch has more than 100 messages to send again. Start a new chat to continue the conversation.
+    status: 409
+  - code: call_unanswered
+    description: Nobody answered the call of the phone session.
+    status: 409
+  - code: campaign_locked
+    description: The current state of the campaign does not allow this change.
+    status: 409
+  - code: channel_connection_taken
+    description: Another live agent config has a fixed binding to the channel connection. Remove the binding from that agent config, or use a different connection.
+    status: 409
+  - code: conflict
+    description: Conflict.
+    status: 409
+  - code: contact_duplicate
+    description: The campaign already has a contact with this `to_number`.
+    status: 409
+  - code: import_running
+    description: An import of the app is already in progress.
+    status: 409
+  - code: knowledge_base_in_use
+    description: The knowledge base is in use.
+    status: 409
+  - code: limit_exists
+    description: The subject has a limit at that level and interval. Change that limit.
+    status: 409
+  - code: name_taken
+    description: The name is already in use.
+    status: 409
+  - code: no_limit
+    description: The subject has no spend limit. Create a limit first.
+    status: 409
+  - code: phone_number_held_elsewhere
+    description: Another app has the phone number. Use a different number.
+    status: 409
+  - code: phone_number_settling
+    description: The phone vendor has not finished the setup of the phone number. Release it again after one minute.
+    status: 409
+  - code: phone_taken
+    description: The phone number is linked to another user of the app. Unlink it from that user first.
+    status: 409
+  - code: role_taken
+    description: Another live agent config of the app has this role. Remove the role from this agent config, or from the other agent config.
+    status: 409
+  - code: scope_subset_outdated
+    description: The scopes that the app requests from its users do not cover the scopes that the request needs. Set the scopes again with `PUT /v1/agents/connectors/{id}/scopes`.
+    status: 409
+  - code: switch_unfinished
+    description: A regenerate operation, an edit or a branch switch of the conversation did not complete. Send the request again.
+    status: 409
+  - code: task_changed
+    description: The scheduled task changed during the request. Nothing was saved. Get the current task, then send the request again.
+    status: 409
+  - code: too_many_grants
+    description: The maximum number of grants is reached for the organization. Revoke a grant first.
+    status: 409
+  - code: too_many_tasks
+    description: The maximum number of active scheduled tasks is reached for the user and the agent config. Delete or pause a scheduled task first.
+    status: 409
+  - code: unsynced_changes
+    description: The sync would replace changes that someone made after the last sync. Get the changes with `GET /v1/agents/configs/{id}/changes`, then sync again with `base_change`.
+    status: 409
+  - code: branch_unavailable
+    description: The messages of this branch no longer exist.
+    status: 410
+  - code: gone
+    description: Gone.
+    status: 410
+  - code: document_too_large
+    description: A file, or all the files of the conversation together, has too many pages or too much text. Send a smaller file.
+    status: 413
+  - code: payload_too_large
+    description: Payload too large.
+    status: 413
+  - code: unsupported_media_type
+    description: Unsupported media type.
+    status: 415
+  - code: concurrency_limited
+    description: The maximum number of runs in progress is reached for the app. Start the run again after the number of seconds in the `Retry-After` header.
+    status: 429
+  - code: rate_limited
+    description: Too many requests. If the response has a `Retry-After` header, wait for that number of seconds.
+    status: 429
+  - code: user_limit_reached
+    description: The end user of the request used all of a spend limit. The limit blocks only that user. Wait for the number of seconds in the `Retry-After` header.
+    status: 429
+  - code: internal_error
+    description: Internal server error.
+    status: 500
+  - code: call_not_confirmed
+    description: The phone vendor did not confirm the call or the transfer, so the call can ring. Do not place the call again now.
+    status: 503
+  - code: memory_unavailable
+    description: The memory store is not available. Send the request again later.
+    status: 503
+  - code: model_failed
+    description: The model failed or returned no answer. Start the run again.
+    status: 503
+  - code: phone_vendor_failed
+    description: The phone vendor did not complete the request. Send the request again later.
+    status: 503
+  - code: prompt_injection_unchecked
+    description: The prompt injection screen could not check the input within its time limit. The policy does not allow unchecked input. Send the request again later.
+    status: 503
+  - code: shard_unavailable
+    description: No region where this agent can run is available now, or this deployment has no such region.
+    status: 503
+  - code: spend_check_unavailable
+    description: The router cannot check the spend of the organization now, so the router refuses work that costs money. Wait for the number of seconds in the `Retry-After` header.
+    status: 503
+  - code: unavailable
+    description: Service unavailable.
+    status: 503
+  - code: timeout
+    description: Timeout. For a run, set a higher `timeout_ms`. For an import, send the body without pauses.
+    status: 504
+  - code: already_called
+    description: An earlier attempt called the user for this occurrence.
+  - code: cancelled
+    description: The caller stopped the request.
+  - code: channel_unreachable
+    description: The channel did not reach the user.
+  - code: connection_removed
+    description: Someone removed the channel connection of the message thread of the task.
+  - code: content_filtered
+    description: A safety filter blocked the prompt or the image. Change the prompt.
+  - code: delivery_failed
+    description: The router did not deliver the run.
+  - code: key_refused
+    description: The vendor refused the API key that the app stores for the vendor (BYOK).
+  - code: no_agent_number
+    description: The agent has no phone number to call from.
+  - code: no_phone_number
+    description: The router has no phone number to call the user on.
+  - code: no_reply
+    description: The agent gave no reply to send.
+  - code: not_answered
+    description: Nobody answered the call.
+  - code: not_in_team
+    description: The user who made the task is not in the team of the agent config.
+  - code: outside_window
+    description: The WhatsApp 24-hour window is closed, and the router sent no template.
+  - code: provider_failed
+    description: The provider failed. Send the request again.
+  - code: refused
+    description: The prompt injection screen refused the input of the call, so the response failed.
+  - code: reply_failed
+    description: The reply of the agent failed or did not complete.
+  - code: schedule_unreadable
+    description: The router could not read the stored schedule, so the router paused the task. Give the task a new schedule.
+  - code: task_paused
+    description: The task was paused at the time of the run.
+  - code: thread_gone
+    description: The message thread of the task does not exist, or the thread does not belong to the user.
+  - code: timed_out
+    description: The delivery did not end within its time limit.
+  - code: unsupported_option
+    description: No model can use the options of the request. Remove the option that no model supports, or use a model that supports the option.
+  - code: user_on_call
+    description: The user was on a call during the delivery.
+x-error-types:
+  - code: invalid_request
+    status: 400
+    type: invalid_request
+  - code: unauthenticated
+    status: 401
+    type: authentication
+  - code: forbidden
+    status: 403
+    type: permission
+  - code: payment_required
+    status: 402
+    type: payment_required
+  - code: not_found
+    status: 404
+    type: not_found
+  - code: method_not_allowed
+    status: 405
+    type: method_not_allowed
+  - code: not_acceptable
+    status: 406
+    type: not_acceptable
+  - code: conflict
+    status: 409
+    type: conflict
+  - code: gone
+    status: 410
+    type: gone
+  - code: payload_too_large
+    status: 413
+    type: payload_too_large
+  - code: unsupported_media_type
+    status: 415
+    type: unsupported_media_type
+  - code: rate_limited
+    status: 429
+    type: rate_limited
+  - code: internal_error
+    status: 500
+    type: internal
+  - code: unavailable
+    status: 503
+    type: unavailable
+  - code: timeout
+    status: 504
+    type: timeout

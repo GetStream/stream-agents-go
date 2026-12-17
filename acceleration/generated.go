@@ -1111,33 +1111,66 @@ func (e CreateOptOutRequestSource) Valid() bool {
 	}
 }
 
+// Defines values for CreditDayKind.
+const (
+	CreditDayKindAdjustment      CreditDayKind = "adjustment"
+	CreditDayKindDispute         CreditDayKind = "dispute"
+	CreditDayKindDisputeReversal CreditDayKind = "dispute_reversal"
+	CreditDayKindGrant           CreditDayKind = "grant"
+	CreditDayKindRefund          CreditDayKind = "refund"
+	CreditDayKindTopUp           CreditDayKind = "top_up"
+	CreditDayKindTrial           CreditDayKind = "trial"
+)
+
+// Valid indicates whether the value is a known member of the CreditDayKind enum.
+func (e CreditDayKind) Valid() bool {
+	switch e {
+	case CreditDayKindAdjustment:
+		return true
+	case CreditDayKindDispute:
+		return true
+	case CreditDayKindDisputeReversal:
+		return true
+	case CreditDayKindGrant:
+		return true
+	case CreditDayKindRefund:
+		return true
+	case CreditDayKindTopUp:
+		return true
+	case CreditDayKindTrial:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreditEntryKind.
 const (
-	Adjustment      CreditEntryKind = "adjustment"
-	Dispute         CreditEntryKind = "dispute"
-	DisputeReversal CreditEntryKind = "dispute_reversal"
-	Grant           CreditEntryKind = "grant"
-	Refund          CreditEntryKind = "refund"
-	TopUp           CreditEntryKind = "top_up"
-	Trial           CreditEntryKind = "trial"
+	CreditEntryKindAdjustment      CreditEntryKind = "adjustment"
+	CreditEntryKindDispute         CreditEntryKind = "dispute"
+	CreditEntryKindDisputeReversal CreditEntryKind = "dispute_reversal"
+	CreditEntryKindGrant           CreditEntryKind = "grant"
+	CreditEntryKindRefund          CreditEntryKind = "refund"
+	CreditEntryKindTopUp           CreditEntryKind = "top_up"
+	CreditEntryKindTrial           CreditEntryKind = "trial"
 )
 
 // Valid indicates whether the value is a known member of the CreditEntryKind enum.
 func (e CreditEntryKind) Valid() bool {
 	switch e {
-	case Adjustment:
+	case CreditEntryKindAdjustment:
 		return true
-	case Dispute:
+	case CreditEntryKindDispute:
 		return true
-	case DisputeReversal:
+	case CreditEntryKindDisputeReversal:
 		return true
-	case Grant:
+	case CreditEntryKindGrant:
 		return true
-	case Refund:
+	case CreditEntryKindRefund:
 		return true
-	case TopUp:
+	case CreditEntryKindTopUp:
 		return true
-	case Trial:
+	case CreditEntryKindTrial:
 		return true
 	default:
 		return false
@@ -2069,6 +2102,7 @@ func (e Modality) Valid() bool {
 const (
 	ModelOverwritesThinkingHigh    ModelOverwritesThinking = "high"
 	ModelOverwritesThinkingLow     ModelOverwritesThinking = "low"
+	ModelOverwritesThinkingMax     ModelOverwritesThinking = "max"
 	ModelOverwritesThinkingMedium  ModelOverwritesThinking = "medium"
 	ModelOverwritesThinkingMinimal ModelOverwritesThinking = "minimal"
 	ModelOverwritesThinkingNone    ModelOverwritesThinking = "none"
@@ -2080,6 +2114,8 @@ func (e ModelOverwritesThinking) Valid() bool {
 	case ModelOverwritesThinkingHigh:
 		return true
 	case ModelOverwritesThinkingLow:
+		return true
+	case ModelOverwritesThinkingMax:
 		return true
 	case ModelOverwritesThinkingMedium:
 		return true
@@ -2714,8 +2750,11 @@ func (e SessionEndFault) Valid() bool {
 const (
 	AgentFailed        SessionEndReason = "agent_failed"
 	AgentHangup        SessionEndReason = "agent_hangup"
+	Alone              SessionEndReason = "alone"
 	Closed             SessionEndReason = "closed"
 	Hangup             SessionEndReason = "hangup"
+	Idle               SessionEndReason = "idle"
+	MaxDuration        SessionEndReason = "max_duration"
 	ModelConfigRefused SessionEndReason = "model_config_refused"
 	ModelFailed        SessionEndReason = "model_failed"
 	ModelNoCredit      SessionEndReason = "model_no_credit"
@@ -2733,9 +2772,15 @@ func (e SessionEndReason) Valid() bool {
 		return true
 	case AgentHangup:
 		return true
+	case Alone:
+		return true
 	case Closed:
 		return true
 	case Hangup:
+		return true
+	case Idle:
+		return true
+	case MaxDuration:
 		return true
 	case ModelConfigRefused:
 		return true
@@ -2837,6 +2882,7 @@ func (e SessionRespondCommandType) Valid() bool {
 const (
 	SessionSettingsRequestThinkingHigh    SessionSettingsRequestThinking = "high"
 	SessionSettingsRequestThinkingLow     SessionSettingsRequestThinking = "low"
+	SessionSettingsRequestThinkingMax     SessionSettingsRequestThinking = "max"
 	SessionSettingsRequestThinkingMedium  SessionSettingsRequestThinking = "medium"
 	SessionSettingsRequestThinkingMinimal SessionSettingsRequestThinking = "minimal"
 	SessionSettingsRequestThinkingNone    SessionSettingsRequestThinking = "none"
@@ -2848,6 +2894,8 @@ func (e SessionSettingsRequestThinking) Valid() bool {
 	case SessionSettingsRequestThinkingHigh:
 		return true
 	case SessionSettingsRequestThinkingLow:
+		return true
+	case SessionSettingsRequestThinkingMax:
 		return true
 	case SessionSettingsRequestThinkingMedium:
 		return true
@@ -3479,6 +3527,7 @@ func (e TranscriptionMode) Valid() bool {
 const (
 	UpdateSessionRequestThinkingHigh    UpdateSessionRequestThinking = "high"
 	UpdateSessionRequestThinkingLow     UpdateSessionRequestThinking = "low"
+	UpdateSessionRequestThinkingMax     UpdateSessionRequestThinking = "max"
 	UpdateSessionRequestThinkingMedium  UpdateSessionRequestThinking = "medium"
 	UpdateSessionRequestThinkingMinimal UpdateSessionRequestThinking = "minimal"
 	UpdateSessionRequestThinkingNone    UpdateSessionRequestThinking = "none"
@@ -3490,6 +3539,8 @@ func (e UpdateSessionRequestThinking) Valid() bool {
 	case UpdateSessionRequestThinkingHigh:
 		return true
 	case UpdateSessionRequestThinkingLow:
+		return true
+	case UpdateSessionRequestThinkingMax:
 		return true
 	case UpdateSessionRequestThinkingMedium:
 		return true
@@ -3846,7 +3897,7 @@ type ActivityDay struct {
 
 // ActivityEnding defines model for ActivityEnding.
 type ActivityEnding struct {
-	// EndReason The reason why the session ended. Each reason has a fault and a stage: agent_hangup, the agent hung up (fault none, stage conversation); transferred, the agent handed the caller to a person (fault none, stage conversation); hangup, the caller left (fault caller, stage conversation); start, nobody joined the phone call in time (fault carrier, stage ringing); unanswered, the call placed was never answered (fault caller, stage ringing); voicemail, an answering machine picked up the call placed, and the agent left its message or hung up (fault none, stage ringing); closed, the session was closed through the API, or replaced by a newer one (fault none, stage conversation); shutdown, the router ended the session as it shut down (fault router, stage conversation); agent_failed, the agent left the call or answered no turn for a failure of the router's own (fault router, stage conversation); model_failed, a model vendor failed: the agent left the call or answered no turn (fault vendor, stage conversation); model_config_refused, the model failed on the customer's own key or model, or refused a setting, and the agent answered no turn (fault customer_config, stage conversation); model_no_credit, the credit or spend limits refused the model's work, and the agent answered no turn (fault customer_credit, stage conversation).
+	// EndReason The reason why the session ended. Each reason has a fault and a stage: agent_hangup, the agent hung up (fault none, stage conversation); transferred, the agent handed the caller to a person (fault none, stage conversation); hangup, the caller left (fault caller, stage conversation); alone, only the agent was connected to the call for too long (fault caller, stage conversation); max_duration, the voice session reached its maximum duration (fault none, stage conversation); idle, the voice session was idle for too long (fault caller, stage conversation); start, nobody joined the phone call in time (fault carrier, stage ringing); unanswered, the call placed was never answered (fault caller, stage ringing); voicemail, an answering machine picked up the call placed, and the agent left its message or hung up (fault none, stage ringing); closed, the session was closed through the API, or replaced by a newer one (fault none, stage conversation); shutdown, the router ended the session as it shut down (fault router, stage conversation); agent_failed, the agent left the call or answered no turn for a failure of the router's own (fault router, stage conversation); model_failed, a model vendor failed: the agent left the call or answered no turn (fault vendor, stage conversation); model_config_refused, the model failed on the customer's own key or model, or refused a setting, and the agent answered no turn (fault customer_config, stage conversation); model_no_credit, the credit or spend limits refused the model's work, and the agent answered no turn (fault customer_credit, stage conversation).
 	EndReason *SessionEndReason `json:"end_reason,omitempty"`
 
 	// Sessions The number of sessions that ended with this reason.
@@ -3929,7 +3980,7 @@ type ActivitySession struct {
 	// CreatedAt The time when the session opened.
 	CreatedAt time.Time `json:"created_at"`
 
-	// EndReason The reason why the session ended. Each reason has a fault and a stage: agent_hangup, the agent hung up (fault none, stage conversation); transferred, the agent handed the caller to a person (fault none, stage conversation); hangup, the caller left (fault caller, stage conversation); start, nobody joined the phone call in time (fault carrier, stage ringing); unanswered, the call placed was never answered (fault caller, stage ringing); voicemail, an answering machine picked up the call placed, and the agent left its message or hung up (fault none, stage ringing); closed, the session was closed through the API, or replaced by a newer one (fault none, stage conversation); shutdown, the router ended the session as it shut down (fault router, stage conversation); agent_failed, the agent left the call or answered no turn for a failure of the router's own (fault router, stage conversation); model_failed, a model vendor failed: the agent left the call or answered no turn (fault vendor, stage conversation); model_config_refused, the model failed on the customer's own key or model, or refused a setting, and the agent answered no turn (fault customer_config, stage conversation); model_no_credit, the credit or spend limits refused the model's work, and the agent answered no turn (fault customer_credit, stage conversation).
+	// EndReason The reason why the session ended. Each reason has a fault and a stage: agent_hangup, the agent hung up (fault none, stage conversation); transferred, the agent handed the caller to a person (fault none, stage conversation); hangup, the caller left (fault caller, stage conversation); alone, only the agent was connected to the call for too long (fault caller, stage conversation); max_duration, the voice session reached its maximum duration (fault none, stage conversation); idle, the voice session was idle for too long (fault caller, stage conversation); start, nobody joined the phone call in time (fault carrier, stage ringing); unanswered, the call placed was never answered (fault caller, stage ringing); voicemail, an answering machine picked up the call placed, and the agent left its message or hung up (fault none, stage ringing); closed, the session was closed through the API, or replaced by a newer one (fault none, stage conversation); shutdown, the router ended the session as it shut down (fault router, stage conversation); agent_failed, the agent left the call or answered no turn for a failure of the router's own (fault router, stage conversation); model_failed, a model vendor failed: the agent left the call or answered no turn (fault vendor, stage conversation); model_config_refused, the model failed on the customer's own key or model, or refused a setting, and the agent answered no turn (fault customer_config, stage conversation); model_no_credit, the credit or spend limits refused the model's work, and the agent answered no turn (fault customer_credit, stage conversation).
 	EndReason *SessionEndReason `json:"end_reason,omitempty"`
 
 	// Id The ID of the session.
@@ -4087,7 +4138,10 @@ type AgentConfig struct {
 
 	// LeftOutConnectors The connectors in agent.yaml that the last sync did not add. The app has no connection with their ID or label. The agent runs without them until the connection exists and the next sync runs.
 	LeftOutConnectors *[]LeftOutConnector `json:"left_out_connectors,omitempty"`
-	Llm               *string             `json:"llm,omitempty"`
+
+	// Limits Safety limits on concurrent sessions, voice session duration, and voice idle timeout. Omitted fields take the router defaults (100 concurrent, 1800 seconds / 30 minutes duration, 60 seconds idle timeout); 0 means unlimited for max_concurrent and max_duration_seconds, while max_idle_timeout_seconds must be at least 1.
+	Limits *AgentLimits `json:"limits,omitempty"`
+	Llm    *string      `json:"llm,omitempty"`
 
 	// LlmFallbacks Fallback models, tried in order if the llm model fails.
 	LlmFallbacks *[]string `json:"llm_fallbacks,omitempty"`
@@ -4193,7 +4247,10 @@ type AgentConfigPatch struct {
 	Instructions       *string   `json:"instructions,omitempty"`
 	Keyterms           *[]string `json:"keyterms,omitempty"`
 	KnowledgeNamespace *string   `json:"knowledge_namespace,omitempty"`
-	Llm                *string   `json:"llm,omitempty"`
+
+	// Limits Safety limits on concurrent sessions, voice session duration, and voice idle timeout. Omitted fields take the router defaults (100 concurrent, 1800 seconds / 30 minutes duration, 60 seconds idle timeout); 0 means unlimited for max_concurrent and max_duration_seconds, while max_idle_timeout_seconds must be at least 1.
+	Limits *AgentLimits `json:"limits,omitempty"`
+	Llm    *string      `json:"llm,omitempty"`
 
 	// LlmFallbacks Fallback models, tried in order if the llm model fails. It replaces the stored list. With an empty list, the router removes it.
 	LlmFallbacks *[]string `json:"llm_fallbacks,omitempty"`
@@ -4332,6 +4389,9 @@ type AgentConfigRequest struct {
 	// KnowledgeNamespace The knowledge base that the agent can search. The agent has no knowledge base by default.
 	KnowledgeNamespace *string `json:"knowledge_namespace,omitempty"`
 
+	// Limits Safety limits on concurrent sessions, voice session duration, and voice idle timeout. Omitted fields take the router defaults (100 concurrent, 1800 seconds / 30 minutes duration, 60 seconds idle timeout); 0 means unlimited for max_concurrent and max_duration_seconds, while max_idle_timeout_seconds must be at least 1.
+	Limits *AgentLimits `json:"limits,omitempty"`
+
 	// Llm The model that answers in the conversation, as a provider/model or a shortcut.
 	Llm *string `json:"llm,omitempty"`
 
@@ -4429,7 +4489,7 @@ type AgentConfigRequest_Plugins_Item struct {
 	union json.RawMessage
 }
 
-// AgentConnectorBinding A connector whose tools an agent config can use, under an alias. The binding allows the tools in tools, each pinned to a schema digest, or the tools that match tool_patterns.
+// AgentConnectorBinding A connector whose tools an agent config can use, under an alias. The binding allows the tools in tools, each pinned to a schema digest, or the tools that match tool_patterns. For a tool in require_approval, if nobody can approve, the router refuses the call at once. Nobody can approve in an incognito session or in a session for an MCP event. If a person declines or does not answer in 10 minutes, the router does not send the call.
 type AgentConnectorBinding struct {
 	// Connection The connection that the tools of a binding use.
 	Connection AgentConnectorSelection `json:"connection"`
@@ -4454,7 +4514,7 @@ type AgentConnectorBinding struct {
 	// Policy How the tool calls of a binding behave during speech and interruptions.
 	Policy *ConnectorBindingPolicy `json:"policy,omitempty"`
 
-	// RequireApproval The names or glob patterns of the tools of the binding that a person must approve for each call, for example create_issue or delete_*. The session user approves with tool_approval on the session socket. In a channel of a chat_channels type, the writer of the message that the reply answers approves. If nobody can approve, for example in an incognito session or a session for an MCP event, the router refuses the call at once. If the person declines or does not answer in 10 minutes, the router does not send the call. Each entry must match a tool of the binding. If sandbox is true, the list must be empty.
+	// RequireApproval The names or glob patterns of the tools of the binding that a person must approve for each call, for example create_issue or delete_*. The session user approves with tool_approval on the session socket. In a channel of a chat_channels type, the writer of the message that the reply answers approves. Each entry must match a tool of the binding. If sandbox is true, the list must be empty.
 	RequireApproval *[]string `json:"require_approval,omitempty"`
 
 	// Required If true, a session fails if it cannot open the connector.
@@ -4481,11 +4541,11 @@ type AgentConnectorSelection struct {
 	// ConnectionId The ID of the connection. If type is fixed, you must set it. If type is session, you must not set it.
 	ConnectionId *string `json:"connection_id,omitempty"`
 
-	// Type With fixed, the router uses the connection of the app in connection_id for all sessions. With session, the router uses a connection of the verified end user of the session. The end user selects the connection when the session starts. If the user selects none, the session uses the only connection of the user to the connector. A session that the router opens for an MCP event has no end user. For a WhatsApp or SMS message, the end user is the sender (phone:+E164) or the user that the number is linked to. A new or changed binding to a connector with channel true must be fixed.
+	// Type With fixed, the router uses the connection of the app in connection_id for all sessions. With session, the router uses a connection of the verified end user of the session. The end user selects the connection when the session starts. If the user selects none, the session uses the only connection of the user to the connector. A session that the router opens for an MCP event has no end user. For a WhatsApp or SMS message, the end user is the sender (phone:+E164) or the user that the number is linked to. A new or changed binding is refused when the owners of its connector do not include the owner its type needs: app for fixed, user for session. For example, a binding to a built-in connector with channel true must be fixed, and a binding to slack must be session.
 	Type AgentConnectorSelectionType `json:"type"`
 }
 
-// AgentConnectorSelectionType With fixed, the router uses the connection of the app in connection_id for all sessions. With session, the router uses a connection of the verified end user of the session. The end user selects the connection when the session starts. If the user selects none, the session uses the only connection of the user to the connector. A session that the router opens for an MCP event has no end user. For a WhatsApp or SMS message, the end user is the sender (phone:+E164) or the user that the number is linked to. A new or changed binding to a connector with channel true must be fixed.
+// AgentConnectorSelectionType With fixed, the router uses the connection of the app in connection_id for all sessions. With session, the router uses a connection of the verified end user of the session. The end user selects the connection when the session starts. If the user selects none, the session uses the only connection of the user to the connector. A session that the router opens for an MCP event has no end user. For a WhatsApp or SMS message, the end user is the sender (phone:+E164) or the user that the number is linked to. A new or changed binding is refused when the owners of its connector do not include the owner its type needs: app for fixed, user for session. For example, a binding to a built-in connector with channel true must be fixed, and a binding to slack must be session.
 type AgentConnectorSelectionType string
 
 // AgentDispatch The work of the agent that your own dispatch worker does. The worker connects to /v1/dispatch. Each setting is disabled by default. patchAgentConfig changes only the settings that you set.
@@ -4507,6 +4567,18 @@ type AgentIdentity struct {
 
 	// UserName The display name of the user, as the user_name of a session. The router also gives this name to the Chat user of agent_id when it creates that user.
 	UserName *string `json:"user_name,omitempty"`
+}
+
+// AgentLimits Safety limits on concurrent sessions, voice session duration, and voice idle timeout. Omitted fields take the router defaults (100 concurrent, 1800 seconds / 30 minutes duration, 60 seconds idle timeout); 0 means unlimited for max_concurrent and max_duration_seconds, while max_idle_timeout_seconds must be at least 1.
+type AgentLimits struct {
+	// MaxConcurrent Maximum number of concurrent sessions running this agent at once. Omitted is 100; 0 means unlimited.
+	MaxConcurrent *int `json:"max_concurrent,omitempty"`
+
+	// MaxDurationSeconds Maximum duration of a voice session in seconds before the router ends the call automatically. Omitted is 1800 (30 minutes); 0 means unlimited. Can be overridden per call through the session API.
+	MaxDurationSeconds *int `json:"max_duration_seconds,omitempty"`
+
+	// MaxIdleTimeoutSeconds Maximum time in seconds a voice session may remain idle with no conversation activity before the router ends the call automatically. Omitted is 60 (60 seconds). Must be at least 1; 0 is not allowed.
+	MaxIdleTimeoutSeconds *int `json:"max_idle_timeout_seconds,omitempty"`
 }
 
 // AgentLog defines model for AgentLog.
@@ -4853,7 +4925,7 @@ type Authorization struct {
 	// ExpiresAt The time when the consent expires, 10 minutes after it started. After this time, the router refuses the handoff and the callback.
 	ExpiresAt time.Time `json:"expires_at"`
 
-	// HandoffToken The token for the launch page. Send it to the page with postMessage from the origin of return_url or of the dashboard. Do not put it in a query string. A native app puts it in the fragment of launch_url. The router binds the consent to the first browser that sends the token, and refuses a second handoff.
+	// HandoffToken The token for the launch page. Send it to the page with postMessage from the origin of return_url or of the dashboard. Do not put it in a query string. A native app, or the local page of a CLI with an http loopback return_url, puts it in the fragment of launch_url. The router binds the consent to the first browser that sends the token, and refuses a second handoff.
 	HandoffToken string `json:"handoff_token"`
 
 	// Id The ID of the consent.
@@ -5250,7 +5322,7 @@ type CallingWindow struct {
 	Start string `json:"start"`
 }
 
-// Campaign defines model for Campaign.
+// Campaign A campaign calls a list of contacts with one agent config. Examples of paused_reason: "telephony_suspended", "account_suspended", "insufficient_credits", "system_limit_reached", "spend_limit_reached", "user_limit_reached", "spend_check_unavailable". With stream_app_disconnected or stream_app_moved, the Stream app was disconnected or moved. With config_missing, the agent config was deleted. With session_refused, a session of the agent config cannot start. With voicemail_needs_exact_words, the step leaves a voicemail message. The agent config changed to speech-to-speech.
 type Campaign struct {
 	CallingHours CallingHours `json:"calling_hours"`
 
@@ -5274,7 +5346,7 @@ type Campaign struct {
 	LaunchedAt *time.Time `json:"launched_at,omitempty"`
 	Name       string     `json:"name"`
 
-	// PausedReason The code of the refusal that made the router pause the campaign. Examples: "telephony_suspended", "account_suspended", "insufficient_credits", "system_limit_reached", "spend_limit_reached", "user_limit_reached", "spend_check_unavailable". With stream_app_disconnected or stream_app_moved, the Stream app was disconnected or moved. With config_missing, the agent config was deleted. With session_refused, the agent config makes sessions that cannot start. With voicemail_needs_exact_words, the step leaves a voicemail message, and the agent config changed to speech-to-speech. It is absent if the campaign is not paused or if you paused it.
+	// PausedReason The code of the refusal that made the router pause the campaign. It is absent if the campaign is not paused or if you paused it.
 	PausedReason *string          `json:"paused_reason,omitempty"`
 	Sequence     CampaignSequence `json:"sequence"`
 
@@ -5698,7 +5770,7 @@ type CommandReceipt struct {
 	Duplicate bool   `json:"duplicate"`
 	RequestId string `json:"request_id"`
 
-	// State The state of the response when the router answered the request: thinking, provider_reasoning, tools, writing, completed, failed or interrupted. The router does not run an interrupted command again.
+	// State The state of the command when the router answered the request: queued, thinking, writing, tools, completed, failed, cancelled or interrupted. The router does not run an interrupted command again.
 	State         string `json:"state"`
 	UserMessageId string `json:"user_message_id"`
 }
@@ -5932,7 +6004,7 @@ type ConnectionTool struct {
 	// NeedsScopes The scopes that the connector declares for a call of the tool.
 	NeedsScopes *[]string `json:"needs_scopes,omitempty"`
 
-	// ReadOnly If true, the latest revision of the connector declares that the tool only reads data. An agent config can grant such a tool of a sensitive connector by name without require_approval.
+	// ReadOnly If true, the tool only reads data: on the latest revision of the connector for MCP tools, and on both the connection's revision (at this digest) and the latest revision for HTTP tools. Beside a sensitive connector, an agent config accepts such a tool without require_approval by name for MCP, or at the latest revision's schema_digest for HTTP.
 	ReadOnly bool `json:"read_only"`
 
 	// SchemaDigest The SHA-256 digest of the tool definition. If an agent config grants the tool without a schema_digest, a session pins the tool at this digest. If the digest changes, sessions do not use the tool until you approve it again.
@@ -6001,7 +6073,7 @@ type ConnectionValidation struct {
 
 // ConnectionValidationRequest The tools for which a validate checks the granted scopes.
 type ConnectionValidationRequest struct {
-	// Tools The names of the tools for which the router checks the granted scopes. Each name must be a tool of the connection. By default, the router checks all tools of the connection.
+	// Tools The names of the tools to check the granted scopes for. Leave it out to check every tool the connection lists. A name may also be a tool that the provider lists only once the grant has its scopes. If the app set its scopes with PUT /v1/agents/connectors/{id}/scopes, leaving it out also checks those hidden tools. If you send an empty list, the router checks no tool.
 	Tools *[]string `json:"tools,omitempty"`
 }
 
@@ -6040,7 +6112,10 @@ type Connector struct {
 	// OwnerEmail If true, the first consent of a user must sign in with the email that you gave for that user. It is present only for a custom connector.
 	OwnerEmail *bool `json:"owner_email,omitempty"`
 
-	// ProviderApp The provider app of the customer that the router uses to verify the events of a channel.
+	// Owners The owner types that a connection to the connector can have. When you create a connection, set owner.type to one of them.
+	Owners *[]ConnectionOwnerType `json:"owners,omitempty"`
+
+	// ProviderApp Your own app at the provider. The router checks the events of this app with its signing secret.
 	ProviderApp *ConnectorProviderAppFields `json:"provider_app,omitempty"`
 
 	// RateLimitPer The connections that pause together after the provider answers 429. With app, all connections of the app pause. With tenant, all connections with the same first identity claim pause. With user, all connections to the same account pause. Without identity, tenant and user pause only the connection that got the 429.
@@ -6365,9 +6440,9 @@ type ConnectorProviderApp struct {
 	UpdatedAt    *time.Time                        `json:"updated_at,omitempty"`
 }
 
-// ConnectorProviderAppFields The provider app of the customer that the router uses to verify the events of a channel.
+// ConnectorProviderAppFields Your own app at the provider. The router checks the events of this app with its signing secret.
 type ConnectorProviderAppFields struct {
-	// EventsUrlPrefix The URL where your provider app sends events, without the ID of the app: ROUTER_PUBLIC_URL followed by /v1/connectors/events/{id}/, where {id} is the ID of the connector. Add your provider_app_id at the end. For a Meta app, it is the Callback URL of the webhook. It is absent if ROUTER_PUBLIC_URL is not set.
+	// EventsUrlPrefix The URL where your provider app sends events, without the ID of the app: ROUTER_PUBLIC_URL followed by /v1/connectors/events/{id}/, where {id} is the ID of the connector. Add your provider_app_id at the end. For a Meta app, it is the Callback URL of the webhook. For a Slack app, it is the Request URL under Event Subscriptions. It is absent if ROUTER_PUBLIC_URL is not set.
 	EventsUrlPrefix *string `json:"events_url_prefix,omitempty"`
 
 	// IdDescription Where a person finds the app ID at the provider. It is absent if the manifest does not give it.
@@ -6778,6 +6853,9 @@ type CreateSessionRequest struct {
 	// Llm The LLM, as provider/model or a capability shortcut. Only a server-side caller can set it. By default, the session uses the llm of the agent config, or llm-fast if there is no config.
 	Llm *string `json:"llm,omitempty"`
 
+	// MaxDurationSeconds The maximum duration of a voice call on this session in seconds before the router ends it automatically. It replaces limits.max_duration_seconds of the agent config. Only a server-side caller can set it. By default, the session uses the limit of the config (1800 seconds). The value 0 means unlimited.
+	MaxDurationSeconds *int `json:"max_duration_seconds,omitempty"`
+
 	// MaxTokens The maximum number of tokens in one response of the model. Only a server-side caller can set it.
 	MaxTokens *int `json:"max_tokens,omitempty"`
 
@@ -6878,6 +6956,39 @@ type CreateSipTrunkRequest struct {
 
 	// Username The username of the trunk. You must set it.
 	Username *string `json:"username,omitempty"`
+}
+
+// CreditDay defines model for CreditDay.
+type CreditDay struct {
+	// AmountMicros The sum of the entries, in micros of a US dollar. The sum is below 0 for a refund or a dispute, and can be below 0 for an adjustment.
+	AmountMicros int64 `json:"amount_micros"`
+
+	// Day The UTC day, as YYYY-MM-DD.
+	Day openapi_types.Date `json:"day"`
+
+	// Entries The number of credit entries.
+	Entries int64 `json:"entries"`
+
+	// Kind The kind of the credit entries, such as top_up for credit the organization paid for or grant for credit Stream gave.
+	Kind CreditDayKind `json:"kind"`
+
+	// OrganizationId The ID of the organization.
+	OrganizationId string `json:"organization_id"`
+}
+
+// CreditDayKind The kind of the credit entries, such as top_up for credit the organization paid for or grant for credit Stream gave.
+type CreditDayKind string
+
+// CreditDayPage defines model for CreditDayPage.
+type CreditDayPage struct {
+	// HasMore If true, another page follows and next_cursor is set.
+	HasMore bool `json:"has_more"`
+
+	// Items One item for each UTC day, organization and credit kind, sorted by day, then organization, then kind.
+	Items []CreditDay `json:"items"`
+
+	// NextCursor The cursor of the next page. Set it as cursor, with the same from and to. It is absent on the last page.
+	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
 // CreditEntry defines model for CreditEntry.
@@ -7321,18 +7432,17 @@ type ErrorContext struct {
 
 // ErrorDetail defines model for ErrorDetail.
 type ErrorDetail struct {
-	// Code The code of the failure, for a program. Each type has a default code: invalid_request, unauthenticated, forbidden, payment_required, not_found, method_not_allowed, not_acceptable, conflict, gone, payload_too_large, unsupported_media_type, rate_limited, internal_error, unavailable and timeout. A failure has the default code of its type when no other code is more specific. A 404 always has the code not_found. The message gives the details of each failure. The router can add more codes. A client must handle a code that is not in this list. The other codes are: validation_failed (400: exception_fields gives each incorrect field), missing_customer, missing_organization, server_side_only, permission_denied (403: the token does not give a permission that the request needs), not_configured (400: this deployment does not have the feature), unsynced_changes (a sync with a check would write over the edits of another person), name_taken (409: use a different name), role_taken (409: another agent config has the role), import_running (409: try again after the current import of the app ends), channel_connection_taken (409: another agent config binds the channel connection), call_unanswered (409: nobody answered the call), call_not_confirmed (503: the phone vendor did not confirm the call: do not place it again at once), call_refused (403: the router refused a call to the number: a retry does not fix this), sandbox_minutes_reached (403: the sandboxed app used its call minutes for the day), no_oauth_client (400: the connector has no OAuth client), scope_subset_outdated (409: the scopes that the app asks its users for do not cover what the request needs: set them again with PUT /v1/agents/connectors/{id}/scopes), invalid_config (400: the agent config cannot start a session), tool_not_configured (400: a function is in no tool group of the agent config), insufficient_credits (402: the organization has no credit), top_up_required (402: the organization has only trial credit), system_limit_reached (402: the organization reached its hard spend limit for the day or the month), spend_limit_reached (402: a spend limit is spent until its reset), user_limit_reached (429: a spend limit on the end user is spent: see Retry-After), spend_check_unavailable (503: the router cannot check the spend now: see Retry-After), budget_moved (400: use a spend limit, not a budget in a policy), limit_above_parent (400: the limit is above a limit of its parent), limit_exists (409: the subject already has a limit at that level and interval), no_limit (409: the subject has no spend limit: make one first), use_team (400: use the team field for a team), invalid_expiry (400: expires_at must be in the future and at most 366 days away), too_many_grants (409: the organization has the maximum of 20 live grants), tier_limit_reached (400: the work is above a tier limit of the organization: context.limit gives the limit), account_suspended (403: the organization is suspended: contact support), telephony_suspended (403: the telephony of the app is suspended: contact support), verification_required (403: verify the organization in the Stream dashboard), wrong_region (403: send the request again to the URL in the Stream-Region-URL header), phone_number_needs_address (400: the phone number needs a verified address: select another number), phone_vendor_failed (503: the phone vendor did not complete the request), phone_number_settling (409: release the new phone number again in a minute), phone_number_held_elsewhere (409: another app has the phone number), phone_taken (409: another user of the app has the phone number), concurrency_limited (429: the app has the maximum number of runs in progress: see Retry-After), shard_unavailable (503: no region can do the work now), model_failed (503: the model failed or gave no answer), prompt_injection (400: the prompt injection screen refused the input: a retry does not fix this), prompt_injection_unchecked (503: the prompt injection screen could not check the input in time), image_unavailable (400: the router could not get the image, or it is not a JPEG, PNG, WebP or GIF), invalid_image (400: the image is not a JPEG, PNG, WebP or GIF), document_too_large (413: a file has too many pages or too much text), document_unreadable (400: the router cannot read the file), invalid_usage_categories (400: the usage categories of the token are not valid), memory_unavailable (503: the memory store deleted nothing: try again later), knowledge_base_in_use (409: agent configs use the knowledge base), carded_session_to_native (400: a session with episode cards cannot change to a speech-to-speech model), provider_takes_no_key (400: the provider does not accept the key of a customer), campaign_locked (409: the state of the campaign does not allow the change), campaign_not_ready (400: the campaign does not have what it needs to call people), consent_required (400: set consent to true), contact_duplicate (409: another contact of the campaign has the same to_number), branch_limit_reached (409: the conversation has 100 edit and regenerate points: continue in a new chat), branch_too_long (409: the branch has more than 100 messages to send again: continue in a new chat), branch_unavailable (410: the copies of the hidden branch were deleted), switch_unfinished (409: a branch switch did not complete: try again). Scheduled tasks also have invalid_schedule, schedule_in_past, schedule_too_far, invalid_timezone, timezone_unknown, invalid_repeat, interval_too_short, too_many_tasks (409) and task_changed (409: read the task again and retry). The price list operations of Stream staff also have invalid_price, price_meters_mismatch, price_tiers_mismatch, sku_in_use and sku_changed (400), confirmation_required (409: set confirm to true), idempotency_key_reused, price_change_in_force and price_change_exists (409), and price_list_not_seeded and price_list_busy (503).
+	// Code The code that identifies the failure. A program reads this code to select what to do. Each code has a section on https://getstream.io/agents/docs/api/errors/. A program must also accept a code that has no section on that page.
 	Code    string        `json:"code"`
 	Context *ErrorContext `json:"context,omitempty"`
 
-	// DocUrl Deprecated: always empty.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	// DocUrl The URL of the section of the code on https://getstream.io/agents/docs/api/errors/.
 	DocUrl string `json:"doc_url"`
 
 	// ExceptionFields The fields of the request that caused the failure, with any code. Each key is the path of a field in the request JSON, with dots between the parts. An array index is a part, for example skills.0.name. The path of a query parameter starts with "query.", for example query.limit. Each value is a text to show at that field, usually a sentence for a person.
 	ExceptionFields *map[string]string `json:"exception_fields,omitempty"`
 
-	// Message The description of the failure, for a person. The text can change. A program must use code.
+	// Message The text that tells a person what failed. The text can change, so a program must not read it. A program must read code.
 	Message string `json:"message"`
 
 	// Type The kind of failure. Each type has one HTTP status: "invalid_request" 400, "authentication" 401, "payment_required" 402, "permission" 403, "not_found" 404, "method_not_allowed" 405, "not_acceptable" 406, "conflict" 409, "gone" 410, "payload_too_large" 413, "unsupported_media_type" 415, "rate_limited" 429, "internal" 500, "unavailable" 503, "timeout" 504.
@@ -8401,12 +8511,12 @@ type MessageContent1 = []ContentPart
 // Modality The kind of model or work. With stt, a model changes speech into text. With tts, a model changes text into speech. With llm, a language model writes text. With sts, one speech-to-speech model hears the user and answers with speech. With search, a provider searches the web. With decision_model, a model answers named questions about a text with a typed value and a probability. With image, a model makes an image from a prompt. With detection, a model finds objects in an image and gives their boxes. With ocr, a model gets the text from an image of a page. With memory, the work is the memory store of the agent. With knowledge, the work is the knowledge base. With phone, the work is phone calls, text messages and 10DLC registration. Only the statistics operations accept memory, knowledge and phone.
 type Modality string
 
-// ModelCallTiming defines model for ModelCallTiming.
+// ModelCallTiming One model request of a turn. The error codes cancelled, refused and key_refused do not count against the health of the provider. A failure on a key of the app does not count either. Every other error code counts against the health of the provider.
 type ModelCallTiming struct {
 	// DurationMs The time from the request to the complete response or to the failure.
 	DurationMs *float64 `json:"duration_ms,omitempty"`
 
-	// ErrorCode The reason that the request did not complete. It is absent if success is true. With cancelled, the router stopped the request before its end, for example after a barge-in. With timeout, the request did not complete in its time limit. With key_refused, the vendor refused the key of the app (BYOK), and the router then used its own instance of the model. With refused, the prompt injection screen refused the response. The codes cancelled, refused and key_refused do not count against the health of the provider. A failure on a key of the app does not count either. Every other code counts against the health of the provider.
+	// ErrorCode The reason that the request did not complete. It is absent if success is true. With cancelled, the router stopped the request before its end, for example after a barge-in. With timeout, the request did not complete within its time limit. With key_refused, the vendor refused the key of the app (BYOK). The router then used its own instance of the model. With refused, the prompt injection screen refused the response.
 	ErrorCode *string `json:"error_code,omitempty"`
 
 	// ErrorMessage The text of the failure. It is absent if success is true. For a provider that answered with an error, it is the start of the response body. The router removes bearer tokens, API keys, authorization headers and URL credentials, and cuts a long text. It is absent for a failure with no text and for old requests.
@@ -9000,7 +9110,7 @@ type PriceChangeInput struct {
 	// EffectiveAt The time when the price change takes effect. It must be 2 years from now or earlier, and 5 minutes ago or later. The router uses now for a time in the last 5 minutes. Defaults to now.
 	EffectiveAt *time.Time `json:"effective_at,omitempty"`
 
-	// Entries The entries. Each entry replaces the full entry of its item under its when: its cost, its price and all tiers of both. The list must not be empty.
+	// Entries The entries. Each entry replaces the current entry that has the same item and the same when. The new entry replaces the cost, the price and all tiers of both. The list must not be empty.
 	Entries *[]PriceEntryInput `json:"entries,omitempty"`
 
 	// Name The name of the price change. The router adds the UTC time of the change before it.
@@ -10055,7 +10165,7 @@ type Session struct {
 	// EndFault The party that caused the end of a session. With none, the agent or the app ended it. With caller, the person on the call caused the end. With router, the router caused the end. With vendor, a model vendor caused the end. With carrier, the phone carrier caused the end. With customer_config, the configuration or the key of the app caused the end. With customer_credit, the credit or the spend limits of the organization caused the end.
 	EndFault *SessionEndFault `json:"end_fault,omitempty"`
 
-	// EndReason The reason why the session ended. Each reason has a fault and a stage: agent_hangup, the agent hung up (fault none, stage conversation); transferred, the agent handed the caller to a person (fault none, stage conversation); hangup, the caller left (fault caller, stage conversation); start, nobody joined the phone call in time (fault carrier, stage ringing); unanswered, the call placed was never answered (fault caller, stage ringing); voicemail, an answering machine picked up the call placed, and the agent left its message or hung up (fault none, stage ringing); closed, the session was closed through the API, or replaced by a newer one (fault none, stage conversation); shutdown, the router ended the session as it shut down (fault router, stage conversation); agent_failed, the agent left the call or answered no turn for a failure of the router's own (fault router, stage conversation); model_failed, a model vendor failed: the agent left the call or answered no turn (fault vendor, stage conversation); model_config_refused, the model failed on the customer's own key or model, or refused a setting, and the agent answered no turn (fault customer_config, stage conversation); model_no_credit, the credit or spend limits refused the model's work, and the agent answered no turn (fault customer_credit, stage conversation).
+	// EndReason The reason why the session ended. Each reason has a fault and a stage: agent_hangup, the agent hung up (fault none, stage conversation); transferred, the agent handed the caller to a person (fault none, stage conversation); hangup, the caller left (fault caller, stage conversation); alone, only the agent was connected to the call for too long (fault caller, stage conversation); max_duration, the voice session reached its maximum duration (fault none, stage conversation); idle, the voice session was idle for too long (fault caller, stage conversation); start, nobody joined the phone call in time (fault carrier, stage ringing); unanswered, the call placed was never answered (fault caller, stage ringing); voicemail, an answering machine picked up the call placed, and the agent left its message or hung up (fault none, stage ringing); closed, the session was closed through the API, or replaced by a newer one (fault none, stage conversation); shutdown, the router ended the session as it shut down (fault router, stage conversation); agent_failed, the agent left the call or answered no turn for a failure of the router's own (fault router, stage conversation); model_failed, a model vendor failed: the agent left the call or answered no turn (fault vendor, stage conversation); model_config_refused, the model failed on the customer's own key or model, or refused a setting, and the agent answered no turn (fault customer_config, stage conversation); model_no_credit, the credit or spend limits refused the model's work, and the agent answered no turn (fault customer_credit, stage conversation).
 	EndReason *SessionEndReason `json:"end_reason,omitempty"`
 
 	// EndStage The stage of a session when it ended. With ringing, no person was on the line of the phone call yet. With conversation, the session was open.
@@ -10076,6 +10186,9 @@ type Session struct {
 
 	// Llm The provider and model of the LLM, after routing selects one.
 	Llm *string `json:"llm,omitempty"`
+
+	// MaxDurationSeconds The maximum duration of a voice call on this session in seconds, or 0 for unlimited. It is absent on a text-only session when neither the session nor its agent config set one.
+	MaxDurationSeconds *int64 `json:"max_duration_seconds,omitempty"`
 
 	// Modality How the user takes part in the session. With text, the conversation is in text. With voice, it is on a call. With video, the agent receives video of the user. The value only goes from text or voice to video.
 	Modality SessionModality `json:"modality"`
@@ -10168,7 +10281,7 @@ type SessionConnectorBinding struct {
 // SessionEndFault The party that caused the end of a session. With none, the agent or the app ended it. With caller, the person on the call caused the end. With router, the router caused the end. With vendor, a model vendor caused the end. With carrier, the phone carrier caused the end. With customer_config, the configuration or the key of the app caused the end. With customer_credit, the credit or the spend limits of the organization caused the end.
 type SessionEndFault string
 
-// SessionEndReason The reason why the session ended. Each reason has a fault and a stage: agent_hangup, the agent hung up (fault none, stage conversation); transferred, the agent handed the caller to a person (fault none, stage conversation); hangup, the caller left (fault caller, stage conversation); start, nobody joined the phone call in time (fault carrier, stage ringing); unanswered, the call placed was never answered (fault caller, stage ringing); voicemail, an answering machine picked up the call placed, and the agent left its message or hung up (fault none, stage ringing); closed, the session was closed through the API, or replaced by a newer one (fault none, stage conversation); shutdown, the router ended the session as it shut down (fault router, stage conversation); agent_failed, the agent left the call or answered no turn for a failure of the router's own (fault router, stage conversation); model_failed, a model vendor failed: the agent left the call or answered no turn (fault vendor, stage conversation); model_config_refused, the model failed on the customer's own key or model, or refused a setting, and the agent answered no turn (fault customer_config, stage conversation); model_no_credit, the credit or spend limits refused the model's work, and the agent answered no turn (fault customer_credit, stage conversation).
+// SessionEndReason The reason why the session ended. Each reason has a fault and a stage: agent_hangup, the agent hung up (fault none, stage conversation); transferred, the agent handed the caller to a person (fault none, stage conversation); hangup, the caller left (fault caller, stage conversation); alone, only the agent was connected to the call for too long (fault caller, stage conversation); max_duration, the voice session reached its maximum duration (fault none, stage conversation); idle, the voice session was idle for too long (fault caller, stage conversation); start, nobody joined the phone call in time (fault carrier, stage ringing); unanswered, the call placed was never answered (fault caller, stage ringing); voicemail, an answering machine picked up the call placed, and the agent left its message or hung up (fault none, stage ringing); closed, the session was closed through the API, or replaced by a newer one (fault none, stage conversation); shutdown, the router ended the session as it shut down (fault router, stage conversation); agent_failed, the agent left the call or answered no turn for a failure of the router's own (fault router, stage conversation); model_failed, a model vendor failed: the agent left the call or answered no turn (fault vendor, stage conversation); model_config_refused, the model failed on the customer's own key or model, or refused a setting, and the agent answered no turn (fault customer_config, stage conversation); model_no_credit, the credit or spend limits refused the model's work, and the agent answered no turn (fault customer_credit, stage conversation).
 type SessionEndReason string
 
 // SessionEndStage The stage of a session when it ended. With ringing, no person was on the line of the phone call yet. With conversation, the session was open.
@@ -10786,6 +10899,9 @@ type SpendScope string
 type StartSessionVoiceRequest struct {
 	// Call An existing Stream call, by its type and ID.
 	Call *SessionCall `json:"call,omitempty"`
+
+	// MaxDurationSeconds The maximum duration of this voice call in seconds before the router ends it automatically. Only a server-side caller can set it. By default, the call keeps the limit of the session or agent config (1800 seconds). The value 0 means unlimited.
+	MaxDurationSeconds *int `json:"max_duration_seconds,omitempty"`
 }
 
 // StatsBucket defines model for StatsBucket.
@@ -11112,6 +11228,9 @@ type SyncAgentRequest struct {
 
 	// LeftOutConnectors The connectors in agent.yaml that the client did not add to connectors, because the app has no connector with the ID that agent.yaml names, or no connection with the ID or label that agent.yaml names. If the list is not empty, connectors must also be set. If you set connectors, this list replaces the stored list.
 	LeftOutConnectors *[]LeftOutConnector `json:"left_out_connectors,omitempty"`
+
+	// Limits Safety limits on concurrent sessions, voice session duration, and voice idle timeout. Omitted fields take the router defaults (100 concurrent, 1800 seconds / 30 minutes duration, 60 seconds idle timeout); 0 means unlimited for max_concurrent and max_duration_seconds, while max_idle_timeout_seconds must be at least 1.
+	Limits *AgentLimits `json:"limits,omitempty"`
 
 	// Llm The model that answers in the conversation, as a provider/model or a shortcut.
 	Llm *string `json:"llm,omitempty"`
@@ -11724,9 +11843,6 @@ type TransferSettings struct {
 
 // TtsOptions Options for a text-to-speech voice. If you set an option that only some models support, the router selects only a model that supports it.
 type TtsOptions struct {
-	// ChunkSchedule A chunk schedule for a live voice, as character counts. If you set it, the router selects only a model that supports a chunk schedule.
-	ChunkSchedule *[]int `json:"chunk_schedule,omitempty"`
-
 	// DataPolicy The data rules of a request. The router sends the request only to a model whose declared data handling meets these rules and the rules of your organization and app. Otherwise, it refuses the request.
 	DataPolicy *DataPolicy `json:"data_policy,omitempty"`
 
@@ -11880,8 +11996,11 @@ type UpdateSessionRequest struct {
 	Description *string                 `json:"description,omitempty"`
 
 	// Llm The LLM, as provider/model or a capability shortcut.
-	Llm             *string `json:"llm,omitempty"`
-	MaxOutputTokens *int    `json:"max_output_tokens,omitempty"`
+	Llm *string `json:"llm,omitempty"`
+
+	// MaxDurationSeconds Maximum duration of a voice call on this session in seconds, measured from when voice started. 0 means unlimited and cancels any active duration timer. Server-side only: a device sending it is refused with a 403.
+	MaxDurationSeconds *int `json:"max_duration_seconds,omitempty"`
+	MaxOutputTokens    *int `json:"max_output_tokens,omitempty"`
 
 	// Pinned The pin state of the session: true pins it, and false unpins it. A second pin does not change the time of the first pin. A pin does not change the place of the session in a last_message_at sort. An incognito session cannot be pinned.
 	Pinned *bool `json:"pinned,omitempty"`
@@ -11937,6 +12056,72 @@ type UpsertOrganizationRequest struct {
 
 	// Tier The billing tier of the organization. If you do not set it in an update, the stored value does not change.
 	Tier *string `json:"tier,omitempty"`
+}
+
+// UsageDay defines model for UsageDay.
+type UsageDay struct {
+	// AppId The ID of the app.
+	AppId string `json:"app_id"`
+
+	// AudioMs The audio processed or produced, in milliseconds.
+	AudioMs int64 `json:"audio_ms"`
+
+	// Byok If true, the work ran on the organization's own provider key.
+	Byok bool `json:"byok"`
+
+	// CacheWriteInputTokens The input tokens written to the provider's cache.
+	CacheWriteInputTokens int64 `json:"cache_write_input_tokens"`
+
+	// CachedInputTokens The input tokens read from the provider's cache.
+	CachedInputTokens int64 `json:"cached_input_tokens"`
+
+	// Characters The characters processed, such as text sent to a voice model.
+	Characters int64 `json:"characters"`
+
+	// ChargedMicros What the organization was charged for the billable work, in micros of a US dollar.
+	ChargedMicros int64 `json:"charged_micros"`
+
+	// Day The UTC day, as YYYY-MM-DD.
+	Day openapi_types.Date `json:"day"`
+
+	// InputTokens The input tokens, without cached input tokens and tokens written to the cache.
+	InputTokens int64 `json:"input_tokens"`
+
+	// Meter The kind of work, such as llm, stt, tts, sts or phone.
+	Meter string `json:"meter"`
+
+	// Model The model that did the work. It is empty for work that has no model.
+	Model string `json:"model"`
+
+	// OrganizationId The ID of the organization.
+	OrganizationId string `json:"organization_id"`
+
+	// OrganizationTier The tier recorded on the events, such as verified or not-verified, or default when none was known. A day with events of more than one tier has one item for each tier.
+	OrganizationTier string `json:"organization_tier"`
+
+	// OutputTokens The output tokens.
+	OutputTokens int64 `json:"output_tokens"`
+
+	// Provider The provider that did the work. It is empty for work that has no provider.
+	Provider string `json:"provider"`
+
+	// Requests The number of usage events.
+	Requests int64 `json:"requests"`
+
+	// VendorCostMicros What the provider charged for all the work, billable or not, in micros of a US dollar.
+	VendorCostMicros int64 `json:"vendor_cost_micros"`
+}
+
+// UsageDayPage defines model for UsageDayPage.
+type UsageDayPage struct {
+	// HasMore If true, another page follows and next_cursor is set.
+	HasMore bool `json:"has_more"`
+
+	// Items One item for each day, organization, app, meter, provider, model, byok and organization tier, sorted by day, then organization, then app, then meter, then provider, then model, then byok, then organization tier.
+	Items []UsageDay `json:"items"`
+
+	// NextCursor The cursor of the next page. Set it as cursor, with the same from, to and organization_tier. It is absent on the last page.
+	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
 // UsageEvent A unit of work that the router recorded for the organization.
@@ -14636,7 +14821,7 @@ type ClientInterface interface {
 
 	// CreateAuthorizationWithBody Start a consent
 	//
-	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token only from that origin. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14645,7 +14830,7 @@ type ClientInterface interface {
 
 	// CreateAuthorization Start a consent
 	//
-	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token only from that origin. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14654,7 +14839,7 @@ type ClientInterface interface {
 
 	// PutConnectionCredentialsWithBody Set the credentials of a connection
 	//
-	// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+	// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14663,7 +14848,7 @@ type ClientInterface interface {
 
 	// PutConnectionCredentials Set the credentials of a connection
 	//
-	// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+	// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14740,7 +14925,7 @@ type ClientInterface interface {
 
 	// ExportConnectionToken Export the access token of a connection
 	//
-	// Returns the current access credential of a connection, for direct calls from your backend to the provider. For an oauth2_code connection, it is the OAuth access token, which the router renews first if it expires soon. For an api_key connection, it is the API key. An oauth2_code connection must have a grant that was issued to your own OAuth client, and this client must still be the OAuth client of the connector. Otherwise, and for other auth schemes, the response is a 403. If the connection has no credential, the response is a 409. The router records each export in the connector audit as token_export. A client device cannot call it.
+	// Returns the current access credential of a connection, for direct calls from your backend to the provider. For an oauth2_code connection, it is the OAuth access token, which the router renews first if it expires soon. For an api_key connection, it is the API key. An oauth2_code connection must have a grant that was issued to your own OAuth client, and this client must still be the OAuth client of the connector. Otherwise, and for other auth schemes, the response is a 403. If the connection has no credential, the response is a 409. If the connector no longer takes the owner.type of the connection, the response is a 409. The router records each export in the connector audit as token_export. A client device cannot call it.
 	//
 	// Corresponds with POST /v1/agents/connections/{id}/token (the `ExportConnectionToken` operationId).
 	ExportConnectionToken(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -14780,7 +14965,7 @@ type ClientInterface interface {
 
 	// ValidateConnectionWithBody Validate a connection
 	//
-	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14789,7 +14974,7 @@ type ClientInterface interface {
 
 	// ValidateConnection Validate a connection
 	//
-	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14860,7 +15045,7 @@ type ClientInterface interface {
 
 	// GetConnectorLaunchPage Get the launch page of a consent
 	//
-	// Returns the page at the launch_url of an authorization. A page of the origin of the return_url opens it in a popup. If the consent has no return_url, the dashboard opens it. If the return_url uses the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token>. The page waits for the handoff token from that origin, sends it to the router, and opens the authorize URL of the provider. If the authorization does not exist, or if it expired or ended, the page is the dashboard page. It has no authentication. The browser of the person opens it.
+	// Returns the page at the launch_url of an authorization. A page of the origin of the return_url opens it in a popup. If the consent has no return_url, the dashboard opens it. If the return_url uses the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token>. If the return_url uses http on a loopback host, the page also takes the token from launch_url#handoff_token=<handoff_token>. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The page waits for the handoff token from that origin, sends it to the router, and opens the authorize URL of the provider. If the authorization does not exist, or if it expired or ended, the page is the dashboard page. It has no authentication. The browser of the person opens it.
 	//
 	// Corresponds with GET /v1/agents/connectors/oauth/launch/{id} (the `GetConnectorLaunchPage` operationId).
 	GetConnectorLaunchPage(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -14901,11 +15086,11 @@ type ClientInterface interface {
 	//
 	// Creates an event destination: a URL that gets the raw provider events of the connector. The router forwards only the events of a provider app of your app, for example your Slack app. A connector can have 3 event destinations or fewer. The response contains the signing secret of the destination. No other response contains it.
 	//
-	// The router sends each event as a POST with the body, the Content-Type and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them: for Slack, until X-Slack-Request-Timestamp is 5 minutes old. A later send, for example a retry after 5 min, has only the Content-Type header of the provider: verify it with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
+	// The router sends each event as a POST. It has the body, the Content-Type, and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again. It sends it after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them. For Slack, this is until X-Slack-Request-Timestamp is 5 minutes old. A later send has only the Content-Type header of the provider, for example a retry after 5 min. Verify such a send with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
 	//
-	// A Slack reply that does not mention the bot, in a thread that the agent is not in yet, is unhandled when it arrives. If the mention that starts the thread arrives in the next 10 minutes, for example a Slack retry of the mention, the agent also answers the reply. The router does not take back the forward. The router sends no event to report that the agent answered the reply.
+	// A Slack reply that does not mention the bot can arrive before the agent joins the thread. Such a reply is unhandled when it arrives. The mention that starts the thread can arrive in the next 10 minutes, for example as a Slack retry. Then the agent also answers the reply. The router does not cancel the event that it sent for the reply. The router sends no event to report that the agent answered the reply.
 	//
-	// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The forward value of the destination has no effect on these events. The balance includes only finished work, so it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization (a top-up, a grant, a refund or an adjustment), the router can send the events again. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
+	// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The `forward` field of the destination has no effect on these events. The balance includes only finished work. For this reason, it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization, the router can send the events again. Such a change is a top-up, a grant, a refund or an adjustment. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
 	//
 	// A client device cannot call it.
 	//
@@ -14918,11 +15103,11 @@ type ClientInterface interface {
 	//
 	// Creates an event destination: a URL that gets the raw provider events of the connector. The router forwards only the events of a provider app of your app, for example your Slack app. A connector can have 3 event destinations or fewer. The response contains the signing secret of the destination. No other response contains it.
 	//
-	// The router sends each event as a POST with the body, the Content-Type and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them: for Slack, until X-Slack-Request-Timestamp is 5 minutes old. A later send, for example a retry after 5 min, has only the Content-Type header of the provider: verify it with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
+	// The router sends each event as a POST. It has the body, the Content-Type, and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again. It sends it after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them. For Slack, this is until X-Slack-Request-Timestamp is 5 minutes old. A later send has only the Content-Type header of the provider, for example a retry after 5 min. Verify such a send with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
 	//
-	// A Slack reply that does not mention the bot, in a thread that the agent is not in yet, is unhandled when it arrives. If the mention that starts the thread arrives in the next 10 minutes, for example a Slack retry of the mention, the agent also answers the reply. The router does not take back the forward. The router sends no event to report that the agent answered the reply.
+	// A Slack reply that does not mention the bot can arrive before the agent joins the thread. Such a reply is unhandled when it arrives. The mention that starts the thread can arrive in the next 10 minutes, for example as a Slack retry. Then the agent also answers the reply. The router does not cancel the event that it sent for the reply. The router sends no event to report that the agent answered the reply.
 	//
-	// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The forward value of the destination has no effect on these events. The balance includes only finished work, so it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization (a top-up, a grant, a refund or an adjustment), the router can send the events again. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
+	// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The `forward` field of the destination has no effect on these events. The balance includes only finished work. For this reason, it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization, the router can send the events again. Such a change is a top-up, a grant, a refund or an adjustment. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
 	//
 	// A client device cannot call it.
 	//
@@ -15076,9 +15261,17 @@ type ClientInterface interface {
 
 	// CreateGuestUserWithBody Create a guest
 	//
-	// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID, a Stream token with the role guest for the chat and video SDKs, and a refresh_secret to get a new token after this token expires. For the router, a guest is a normal end user: the sessions of a guest belong only to the guest. But a guest ID is not a secret: it is the author of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to three callers only. These callers are the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
-	// A refresh_secret works once. If a used secret comes again within 30 seconds of its use, the router creates a new guest, and the current secret of the guest continues to work. If a used secret comes again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if the guest has a secret that has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
-	// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter, unless the app turned off anonymous callers. In proxy mode, a page can call it with an anonymous token that has app_id. If the app turned off guests, or the organization is suspended, the response is a 403. One IP address can create 60 new guests of an app in an hour, and the router counts an IPv6 address by its /64. The router does not count the requests of the app backend. A client device can call it.
+	// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID and a Stream token with the role guest. The token is for the chat and video SDKs. The response also has a refresh_secret, to get a new token after this token expires.
+	//
+	// For the router, a guest is a normal end user. The sessions of a guest belong only to the guest. But a guest ID is not a secret. The guest ID is the author ID of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to these three callers only: the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
+	//
+	// A refresh_secret works once. If a caller sends a used secret again within 30 seconds of its use, the router creates a new guest. The current secret of the guest continues to work. If a caller sends a used secret again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if a secret of the guest has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
+	//
+	// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter. If the app disables anonymous callers, a page cannot do this. In proxy mode, a page can call it with an anonymous token that has app_id. If the app disables guests or the organization is suspended, the response is a 403.
+	//
+	// One IP address can create 60 new guests of an app in an hour. The router counts an IPv6 address by its /64. The router does not count the requests of the app backend.
+	//
+	// A client device can call it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15087,9 +15280,17 @@ type ClientInterface interface {
 
 	// CreateGuestUser Create a guest
 	//
-	// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID, a Stream token with the role guest for the chat and video SDKs, and a refresh_secret to get a new token after this token expires. For the router, a guest is a normal end user: the sessions of a guest belong only to the guest. But a guest ID is not a secret: it is the author of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to three callers only. These callers are the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
-	// A refresh_secret works once. If a used secret comes again within 30 seconds of its use, the router creates a new guest, and the current secret of the guest continues to work. If a used secret comes again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if the guest has a secret that has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
-	// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter, unless the app turned off anonymous callers. In proxy mode, a page can call it with an anonymous token that has app_id. If the app turned off guests, or the organization is suspended, the response is a 403. One IP address can create 60 new guests of an app in an hour, and the router counts an IPv6 address by its /64. The router does not count the requests of the app backend. A client device can call it.
+	// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID and a Stream token with the role guest. The token is for the chat and video SDKs. The response also has a refresh_secret, to get a new token after this token expires.
+	//
+	// For the router, a guest is a normal end user. The sessions of a guest belong only to the guest. But a guest ID is not a secret. The guest ID is the author ID of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to these three callers only: the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
+	//
+	// A refresh_secret works once. If a caller sends a used secret again within 30 seconds of its use, the router creates a new guest. The current secret of the guest continues to work. If a caller sends a used secret again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if a secret of the guest has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
+	//
+	// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter. If the app disables anonymous callers, a page cannot do this. In proxy mode, a page can call it with an anonymous token that has app_id. If the app disables guests or the organization is suspended, the response is a 403.
+	//
+	// One IP address can create 60 new guests of an app in an hour. The router counts an IPv6 address by its /64. The router does not count the requests of the app backend.
+	//
+	// A client device can call it.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15446,14 +15647,24 @@ type ClientInterface interface {
 
 	// CreateSessionWithBody Create a session
 	//
-	// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call. The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
-	// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the session cannot set call: the response is a 403 forbidden.
-	// For a server-side caller, each connection in connector_bindings must be a connection of the user in the user_id claim of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the session leaves the binding out and sends a connector_unavailable event (no_selection).
-	// The router stores instructions only for the running session. A fork that sets config_id and a fork of a session that does not run now use the instructions of the agent config. So does a text session that continues in another router process.
-	// If the session starts with a floor_control model, it uses that model again when it opens again. Otherwise, it uses the floor_control of the agent config at that time.
-	// The session stores return_url, also for a continued session and a fork.
+	// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call.
+	//
+	// The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
+	//
+	// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the request cannot set call. Then the response is a 403 forbidden.
+	//
+	// For a server-side caller, each connection in connector_bindings must be a connection of the user_id of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the router leaves the binding out. The router sends a connector_unavailable event (no_selection).
+	//
+	// The router stores instructions only for the running session. A fork that sets config_id uses the instructions of the agent config. A fork of a session that does not run now also uses them. A text session that continues in another router process also uses them.
+	//
+	// If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
+	//
+	// The router stores return_url for a new session, a continued session and a fork.
+	//
 	// With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
-	// For phone.voicemail: if the vendor gives no verdict and nobody speaks to the agent for 40 seconds after the answer, the call counts as a machine. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+	//
+	// With phone.voicemail, the vendor can give no verdict for a call. Then the router treats the call as a machine if nobody speaks to the agent in the 40 seconds after the answer. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+	//
 	// A client device can call it.
 	//
 	// Takes any type of body and a specified content type.
@@ -15463,14 +15674,24 @@ type ClientInterface interface {
 
 	// CreateSession Create a session
 	//
-	// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call. The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
-	// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the session cannot set call: the response is a 403 forbidden.
-	// For a server-side caller, each connection in connector_bindings must be a connection of the user in the user_id claim of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the session leaves the binding out and sends a connector_unavailable event (no_selection).
-	// The router stores instructions only for the running session. A fork that sets config_id and a fork of a session that does not run now use the instructions of the agent config. So does a text session that continues in another router process.
-	// If the session starts with a floor_control model, it uses that model again when it opens again. Otherwise, it uses the floor_control of the agent config at that time.
-	// The session stores return_url, also for a continued session and a fork.
+	// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call.
+	//
+	// The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
+	//
+	// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the request cannot set call. Then the response is a 403 forbidden.
+	//
+	// For a server-side caller, each connection in connector_bindings must be a connection of the user_id of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the router leaves the binding out. The router sends a connector_unavailable event (no_selection).
+	//
+	// The router stores instructions only for the running session. A fork that sets config_id uses the instructions of the agent config. A fork of a session that does not run now also uses them. A text session that continues in another router process also uses them.
+	//
+	// If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
+	//
+	// The router stores return_url for a new session, a continued session and a fork.
+	//
 	// With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
-	// For phone.voicemail: if the vendor gives no verdict and nobody speaks to the agent for 40 seconds after the answer, the call counts as a machine. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+	//
+	// With phone.voicemail, the vendor can give no verdict for a call. Then the router treats the call as a machine if nobody speaks to the agent in the 40 seconds after the answer. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+	//
 	// A client device can call it.
 	//
 	// Takes a body of the `application/json` content type.
@@ -16052,7 +16273,15 @@ type ClientInterface interface {
 
 	// UpdateUserWithBody Link a user to a phone number
 	//
-	// Links a user of the app and a phone number as one person. After the link, the app chat of the person and their texts and calls from the number share one omni-channel with each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number each have access to the episode cards of the other. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls. The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, the earlier conversations of the number and a conversation in progress do not move from their omni-channel. The app chat of the user has no access to their cards. Otherwise, if the person already had an omni-channel for each, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on the SMS, WhatsApp or iMessage thread of the number gets none of the messages of the thread from before the link. If you set include_phone_history to true, the user reads all of the past of the number. If you set phone_history_since, the user reads the past of the number from that time. The user reads this past in the cards of the number and in the sessions on its threads. No message moves. If you set both include_phone_history true and phone_history_since, the response is a 400. With include_phone_history false and phone_history_since, phone_history_since applies. In an app, a user has one number, and a number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again with neither field, nothing changes. A new number replaces the old number, and the old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user. A client device cannot call it.
+	// Links a user of the app and a phone number as one person. After the link, the app chat of the person and the texts and calls from the number share one omni-channel. There is one omni-channel for each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number share their episode cards. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls.
+	//
+	// The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, these rules apply. The earlier conversations of the number do not move to the shared omni-channel. A conversation in progress does not move either. The app chat of the user has no access to the cards of these conversations. If episode_cards is not record or on at the time of the link, and the app chat and the number each had an omni-channel before the link, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on a thread of the number gets no message from before the link. The thread is an SMS, WhatsApp or iMessage thread.
+	//
+	// If you set include_phone_history to true, the user has access to all of the past of the number. If you set phone_history_since, the user has access to the past of the number from that time. The user has access to this past in the cards of the number and in the sessions on its threads. The router moves no message. You cannot set both include_phone_history to true and phone_history_since. If you do, the response is a 400. If include_phone_history is false and you set phone_history_since, phone_history_since applies.
+	//
+	// In an app, a user has one number. A number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again and you set neither include_phone_history nor phone_history_since, nothing changes. A new number replaces the old number. The old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user.
+	//
+	// A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16061,7 +16290,15 @@ type ClientInterface interface {
 
 	// UpdateUser Link a user to a phone number
 	//
-	// Links a user of the app and a phone number as one person. After the link, the app chat of the person and their texts and calls from the number share one omni-channel with each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number each have access to the episode cards of the other. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls. The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, the earlier conversations of the number and a conversation in progress do not move from their omni-channel. The app chat of the user has no access to their cards. Otherwise, if the person already had an omni-channel for each, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on the SMS, WhatsApp or iMessage thread of the number gets none of the messages of the thread from before the link. If you set include_phone_history to true, the user reads all of the past of the number. If you set phone_history_since, the user reads the past of the number from that time. The user reads this past in the cards of the number and in the sessions on its threads. No message moves. If you set both include_phone_history true and phone_history_since, the response is a 400. With include_phone_history false and phone_history_since, phone_history_since applies. In an app, a user has one number, and a number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again with neither field, nothing changes. A new number replaces the old number, and the old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user. A client device cannot call it.
+	// Links a user of the app and a phone number as one person. After the link, the app chat of the person and the texts and calls from the number share one omni-channel. There is one omni-channel for each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number share their episode cards. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls.
+	//
+	// The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, these rules apply. The earlier conversations of the number do not move to the shared omni-channel. A conversation in progress does not move either. The app chat of the user has no access to the cards of these conversations. If episode_cards is not record or on at the time of the link, and the app chat and the number each had an omni-channel before the link, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on a thread of the number gets no message from before the link. The thread is an SMS, WhatsApp or iMessage thread.
+	//
+	// If you set include_phone_history to true, the user has access to all of the past of the number. If you set phone_history_since, the user has access to the past of the number from that time. The user has access to this past in the cards of the number and in the sessions on its threads. The router moves no message. You cannot set both include_phone_history to true and phone_history_since. If you do, the response is a 400. If include_phone_history is false and you set phone_history_since, phone_history_since applies.
+	//
+	// In an app, a user has one number. A number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again and you set neither include_phone_history nor phone_history_since, nothing changes. A new number replaces the old number. The old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user.
+	//
+	// A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -18420,7 +18657,7 @@ func (c *Client) GetConnection(ctx context.Context, id string, reqEditors ...Req
 
 // CreateAuthorizationWithBody Start a consent
 //
-// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token only from that origin. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18439,7 +18676,7 @@ func (c *Client) CreateAuthorizationWithBody(ctx context.Context, id string, con
 
 // CreateAuthorization Start a consent
 //
-// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token only from that origin. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18458,7 +18695,7 @@ func (c *Client) CreateAuthorization(ctx context.Context, id string, body Create
 
 // PutConnectionCredentialsWithBody Set the credentials of a connection
 //
-// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18477,7 +18714,7 @@ func (c *Client) PutConnectionCredentialsWithBody(ctx context.Context, id string
 
 // PutConnectionCredentials Set the credentials of a connection
 //
-// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18624,7 +18861,7 @@ func (c *Client) ProxyConnectionPutWithBody(ctx context.Context, id string, path
 
 // ExportConnectionToken Export the access token of a connection
 //
-// Returns the current access credential of a connection, for direct calls from your backend to the provider. For an oauth2_code connection, it is the OAuth access token, which the router renews first if it expires soon. For an api_key connection, it is the API key. An oauth2_code connection must have a grant that was issued to your own OAuth client, and this client must still be the OAuth client of the connector. Otherwise, and for other auth schemes, the response is a 403. If the connection has no credential, the response is a 409. The router records each export in the connector audit as token_export. A client device cannot call it.
+// Returns the current access credential of a connection, for direct calls from your backend to the provider. For an oauth2_code connection, it is the OAuth access token, which the router renews first if it expires soon. For an api_key connection, it is the API key. An oauth2_code connection must have a grant that was issued to your own OAuth client, and this client must still be the OAuth client of the connector. Otherwise, and for other auth schemes, the response is a 403. If the connection has no credential, the response is a 409. If the connector no longer takes the owner.type of the connection, the response is a 409. The router records each export in the connector audit as token_export. A client device cannot call it.
 //
 // Corresponds with POST /v1/agents/connections/{id}/token (the `ExportConnectionToken` operationId).
 func (c *Client) ExportConnectionToken(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -18704,7 +18941,7 @@ func (c *Client) ApproveConnectionTools(ctx context.Context, id string, body App
 
 // ValidateConnectionWithBody Validate a connection
 //
-// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18723,7 +18960,7 @@ func (c *Client) ValidateConnectionWithBody(ctx context.Context, id string, cont
 
 // ValidateConnection Validate a connection
 //
-// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18864,7 +19101,7 @@ func (c *Client) FinishConnectorConsent(ctx context.Context, params *FinishConne
 
 // GetConnectorLaunchPage Get the launch page of a consent
 //
-// Returns the page at the launch_url of an authorization. A page of the origin of the return_url opens it in a popup. If the consent has no return_url, the dashboard opens it. If the return_url uses the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token>. The page waits for the handoff token from that origin, sends it to the router, and opens the authorize URL of the provider. If the authorization does not exist, or if it expired or ended, the page is the dashboard page. It has no authentication. The browser of the person opens it.
+// Returns the page at the launch_url of an authorization. A page of the origin of the return_url opens it in a popup. If the consent has no return_url, the dashboard opens it. If the return_url uses the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token>. If the return_url uses http on a loopback host, the page also takes the token from launch_url#handoff_token=<handoff_token>. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The page waits for the handoff token from that origin, sends it to the router, and opens the authorize URL of the provider. If the authorization does not exist, or if it expired or ended, the page is the dashboard page. It has no authentication. The browser of the person opens it.
 //
 // Corresponds with GET /v1/agents/connectors/oauth/launch/{id} (the `GetConnectorLaunchPage` operationId).
 func (c *Client) GetConnectorLaunchPage(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -18955,11 +19192,11 @@ func (c *Client) ListConnectorEventDestinations(ctx context.Context, id string, 
 //
 // Creates an event destination: a URL that gets the raw provider events of the connector. The router forwards only the events of a provider app of your app, for example your Slack app. A connector can have 3 event destinations or fewer. The response contains the signing secret of the destination. No other response contains it.
 //
-// The router sends each event as a POST with the body, the Content-Type and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them: for Slack, until X-Slack-Request-Timestamp is 5 minutes old. A later send, for example a retry after 5 min, has only the Content-Type header of the provider: verify it with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
+// The router sends each event as a POST. It has the body, the Content-Type, and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again. It sends it after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them. For Slack, this is until X-Slack-Request-Timestamp is 5 minutes old. A later send has only the Content-Type header of the provider, for example a retry after 5 min. Verify such a send with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
 //
-// A Slack reply that does not mention the bot, in a thread that the agent is not in yet, is unhandled when it arrives. If the mention that starts the thread arrives in the next 10 minutes, for example a Slack retry of the mention, the agent also answers the reply. The router does not take back the forward. The router sends no event to report that the agent answered the reply.
+// A Slack reply that does not mention the bot can arrive before the agent joins the thread. Such a reply is unhandled when it arrives. The mention that starts the thread can arrive in the next 10 minutes, for example as a Slack retry. Then the agent also answers the reply. The router does not cancel the event that it sent for the reply. The router sends no event to report that the agent answered the reply.
 //
-// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The forward value of the destination has no effect on these events. The balance includes only finished work, so it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization (a top-up, a grant, a refund or an adjustment), the router can send the events again. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
+// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The `forward` field of the destination has no effect on these events. The balance includes only finished work. For this reason, it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization, the router can send the events again. Such a change is a top-up, a grant, a refund or an adjustment. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
 //
 // A client device cannot call it.
 //
@@ -18982,11 +19219,11 @@ func (c *Client) CreateConnectorEventDestinationWithBody(ctx context.Context, id
 //
 // Creates an event destination: a URL that gets the raw provider events of the connector. The router forwards only the events of a provider app of your app, for example your Slack app. A connector can have 3 event destinations or fewer. The response contains the signing secret of the destination. No other response contains it.
 //
-// The router sends each event as a POST with the body, the Content-Type and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them: for Slack, until X-Slack-Request-Timestamp is 5 minutes old. A later send, for example a retry after 5 min, has only the Content-Type header of the provider: verify it with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
+// The router sends each event as a POST. It has the body, the Content-Type, and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again. It sends it after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them. For Slack, this is until X-Slack-Request-Timestamp is 5 minutes old. A later send has only the Content-Type header of the provider, for example a retry after 5 min. Verify such a send with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
 //
-// A Slack reply that does not mention the bot, in a thread that the agent is not in yet, is unhandled when it arrives. If the mention that starts the thread arrives in the next 10 minutes, for example a Slack retry of the mention, the agent also answers the reply. The router does not take back the forward. The router sends no event to report that the agent answered the reply.
+// A Slack reply that does not mention the bot can arrive before the agent joins the thread. Such a reply is unhandled when it arrives. The mention that starts the thread can arrive in the next 10 minutes, for example as a Slack retry. Then the agent also answers the reply. The router does not cancel the event that it sent for the reply. The router sends no event to report that the agent answered the reply.
 //
-// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The forward value of the destination has no effect on these events. The balance includes only finished work, so it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization (a top-up, a grant, a refund or an adjustment), the router can send the events again. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
+// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The `forward` field of the destination has no effect on these events. The balance includes only finished work. For this reason, it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization, the router can send the events again. Such a change is a top-up, a grant, a refund or an adjustment. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
 //
 // A client device cannot call it.
 //
@@ -19310,9 +19547,17 @@ func (c *Client) AnswerConversationToolApproval(ctx context.Context, cid string,
 
 // CreateGuestUserWithBody Create a guest
 //
-// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID, a Stream token with the role guest for the chat and video SDKs, and a refresh_secret to get a new token after this token expires. For the router, a guest is a normal end user: the sessions of a guest belong only to the guest. But a guest ID is not a secret: it is the author of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to three callers only. These callers are the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
-// A refresh_secret works once. If a used secret comes again within 30 seconds of its use, the router creates a new guest, and the current secret of the guest continues to work. If a used secret comes again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if the guest has a secret that has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
-// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter, unless the app turned off anonymous callers. In proxy mode, a page can call it with an anonymous token that has app_id. If the app turned off guests, or the organization is suspended, the response is a 403. One IP address can create 60 new guests of an app in an hour, and the router counts an IPv6 address by its /64. The router does not count the requests of the app backend. A client device can call it.
+// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID and a Stream token with the role guest. The token is for the chat and video SDKs. The response also has a refresh_secret, to get a new token after this token expires.
+//
+// For the router, a guest is a normal end user. The sessions of a guest belong only to the guest. But a guest ID is not a secret. The guest ID is the author ID of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to these three callers only: the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
+//
+// A refresh_secret works once. If a caller sends a used secret again within 30 seconds of its use, the router creates a new guest. The current secret of the guest continues to work. If a caller sends a used secret again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if a secret of the guest has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
+//
+// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter. If the app disables anonymous callers, a page cannot do this. In proxy mode, a page can call it with an anonymous token that has app_id. If the app disables guests or the organization is suspended, the response is a 403.
+//
+// One IP address can create 60 new guests of an app in an hour. The router counts an IPv6 address by its /64. The router does not count the requests of the app backend.
+//
+// A client device can call it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19331,9 +19576,17 @@ func (c *Client) CreateGuestUserWithBody(ctx context.Context, contentType string
 
 // CreateGuestUser Create a guest
 //
-// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID, a Stream token with the role guest for the chat and video SDKs, and a refresh_secret to get a new token after this token expires. For the router, a guest is a normal end user: the sessions of a guest belong only to the guest. But a guest ID is not a secret: it is the author of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to three callers only. These callers are the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
-// A refresh_secret works once. If a used secret comes again within 30 seconds of its use, the router creates a new guest, and the current secret of the guest continues to work. If a used secret comes again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if the guest has a secret that has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
-// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter, unless the app turned off anonymous callers. In proxy mode, a page can call it with an anonymous token that has app_id. If the app turned off guests, or the organization is suspended, the response is a 403. One IP address can create 60 new guests of an app in an hour, and the router counts an IPv6 address by its /64. The router does not count the requests of the app backend. A client device can call it.
+// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID and a Stream token with the role guest. The token is for the chat and video SDKs. The response also has a refresh_secret, to get a new token after this token expires.
+//
+// For the router, a guest is a normal end user. The sessions of a guest belong only to the guest. But a guest ID is not a secret. The guest ID is the author ID of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to these three callers only: the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
+//
+// A refresh_secret works once. If a caller sends a used secret again within 30 seconds of its use, the router creates a new guest. The current secret of the guest continues to work. If a caller sends a used secret again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if a secret of the guest has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
+//
+// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter. If the app disables anonymous callers, a page cannot do this. In proxy mode, a page can call it with an anonymous token that has app_id. If the app disables guests or the organization is suspended, the response is a 403.
+//
+// One IP address can create 60 new guests of an app in an hour. The router counts an IPv6 address by its /64. The router does not count the requests of the app backend.
+//
+// A client device can call it.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -20140,14 +20393,24 @@ func (c *Client) ListScheduledTaskRuns(ctx context.Context, id string, params *L
 
 // CreateSessionWithBody Create a session
 //
-// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call. The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
-// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the session cannot set call: the response is a 403 forbidden.
-// For a server-side caller, each connection in connector_bindings must be a connection of the user in the user_id claim of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the session leaves the binding out and sends a connector_unavailable event (no_selection).
-// The router stores instructions only for the running session. A fork that sets config_id and a fork of a session that does not run now use the instructions of the agent config. So does a text session that continues in another router process.
-// If the session starts with a floor_control model, it uses that model again when it opens again. Otherwise, it uses the floor_control of the agent config at that time.
-// The session stores return_url, also for a continued session and a fork.
+// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call.
+//
+// The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
+//
+// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the request cannot set call. Then the response is a 403 forbidden.
+//
+// For a server-side caller, each connection in connector_bindings must be a connection of the user_id of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the router leaves the binding out. The router sends a connector_unavailable event (no_selection).
+//
+// The router stores instructions only for the running session. A fork that sets config_id uses the instructions of the agent config. A fork of a session that does not run now also uses them. A text session that continues in another router process also uses them.
+//
+// If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
+//
+// The router stores return_url for a new session, a continued session and a fork.
+//
 // With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
-// For phone.voicemail: if the vendor gives no verdict and nobody speaks to the agent for 40 seconds after the answer, the call counts as a machine. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+//
+// With phone.voicemail, the vendor can give no verdict for a call. Then the router treats the call as a machine if nobody speaks to the agent in the 40 seconds after the answer. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+//
 // A client device can call it.
 //
 // Takes any type of body and a specified content type.
@@ -20167,14 +20430,24 @@ func (c *Client) CreateSessionWithBody(ctx context.Context, contentType string, 
 
 // CreateSession Create a session
 //
-// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call. The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
-// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the session cannot set call: the response is a 403 forbidden.
-// For a server-side caller, each connection in connector_bindings must be a connection of the user in the user_id claim of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the session leaves the binding out and sends a connector_unavailable event (no_selection).
-// The router stores instructions only for the running session. A fork that sets config_id and a fork of a session that does not run now use the instructions of the agent config. So does a text session that continues in another router process.
-// If the session starts with a floor_control model, it uses that model again when it opens again. Otherwise, it uses the floor_control of the agent config at that time.
-// The session stores return_url, also for a continued session and a fork.
+// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call.
+//
+// The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
+//
+// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the request cannot set call. Then the response is a 403 forbidden.
+//
+// For a server-side caller, each connection in connector_bindings must be a connection of the user_id of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the router leaves the binding out. The router sends a connector_unavailable event (no_selection).
+//
+// The router stores instructions only for the running session. A fork that sets config_id uses the instructions of the agent config. A fork of a session that does not run now also uses them. A text session that continues in another router process also uses them.
+//
+// If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
+//
+// The router stores return_url for a new session, a continued session and a fork.
+//
 // With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
-// For phone.voicemail: if the vendor gives no verdict and nobody speaks to the agent for 40 seconds after the answer, the call counts as a machine. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+//
+// With phone.voicemail, the vendor can give no verdict for a call. Then the router treats the call as a machine if nobody speaks to the agent in the 40 seconds after the answer. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+//
 // A client device can call it.
 //
 // Takes a body of the `application/json` content type.
@@ -21366,7 +21639,15 @@ func (c *Client) GetUser(ctx context.Context, userId string, reqEditors ...Reque
 
 // UpdateUserWithBody Link a user to a phone number
 //
-// Links a user of the app and a phone number as one person. After the link, the app chat of the person and their texts and calls from the number share one omni-channel with each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number each have access to the episode cards of the other. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls. The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, the earlier conversations of the number and a conversation in progress do not move from their omni-channel. The app chat of the user has no access to their cards. Otherwise, if the person already had an omni-channel for each, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on the SMS, WhatsApp or iMessage thread of the number gets none of the messages of the thread from before the link. If you set include_phone_history to true, the user reads all of the past of the number. If you set phone_history_since, the user reads the past of the number from that time. The user reads this past in the cards of the number and in the sessions on its threads. No message moves. If you set both include_phone_history true and phone_history_since, the response is a 400. With include_phone_history false and phone_history_since, phone_history_since applies. In an app, a user has one number, and a number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again with neither field, nothing changes. A new number replaces the old number, and the old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user. A client device cannot call it.
+// Links a user of the app and a phone number as one person. After the link, the app chat of the person and the texts and calls from the number share one omni-channel. There is one omni-channel for each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number share their episode cards. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls.
+//
+// The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, these rules apply. The earlier conversations of the number do not move to the shared omni-channel. A conversation in progress does not move either. The app chat of the user has no access to the cards of these conversations. If episode_cards is not record or on at the time of the link, and the app chat and the number each had an omni-channel before the link, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on a thread of the number gets no message from before the link. The thread is an SMS, WhatsApp or iMessage thread.
+//
+// If you set include_phone_history to true, the user has access to all of the past of the number. If you set phone_history_since, the user has access to the past of the number from that time. The user has access to this past in the cards of the number and in the sessions on its threads. The router moves no message. You cannot set both include_phone_history to true and phone_history_since. If you do, the response is a 400. If include_phone_history is false and you set phone_history_since, phone_history_since applies.
+//
+// In an app, a user has one number. A number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again and you set neither include_phone_history nor phone_history_since, nothing changes. A new number replaces the old number. The old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user.
+//
+// A client device cannot call it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -21385,7 +21666,15 @@ func (c *Client) UpdateUserWithBody(ctx context.Context, userId string, contentT
 
 // UpdateUser Link a user to a phone number
 //
-// Links a user of the app and a phone number as one person. After the link, the app chat of the person and their texts and calls from the number share one omni-channel with each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number each have access to the episode cards of the other. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls. The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, the earlier conversations of the number and a conversation in progress do not move from their omni-channel. The app chat of the user has no access to their cards. Otherwise, if the person already had an omni-channel for each, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on the SMS, WhatsApp or iMessage thread of the number gets none of the messages of the thread from before the link. If you set include_phone_history to true, the user reads all of the past of the number. If you set phone_history_since, the user reads the past of the number from that time. The user reads this past in the cards of the number and in the sessions on its threads. No message moves. If you set both include_phone_history true and phone_history_since, the response is a 400. With include_phone_history false and phone_history_since, phone_history_since applies. In an app, a user has one number, and a number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again with neither field, nothing changes. A new number replaces the old number, and the old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user. A client device cannot call it.
+// Links a user of the app and a phone number as one person. After the link, the app chat of the person and the texts and calls from the number share one omni-channel. There is one omni-channel for each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number share their episode cards. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls.
+//
+// The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, these rules apply. The earlier conversations of the number do not move to the shared omni-channel. A conversation in progress does not move either. The app chat of the user has no access to the cards of these conversations. If episode_cards is not record or on at the time of the link, and the app chat and the number each had an omni-channel before the link, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on a thread of the number gets no message from before the link. The thread is an SMS, WhatsApp or iMessage thread.
+//
+// If you set include_phone_history to true, the user has access to all of the past of the number. If you set phone_history_since, the user has access to the past of the number from that time. The user has access to this past in the cards of the number and in the sessions on its threads. The router moves no message. You cannot set both include_phone_history to true and phone_history_since. If you do, the response is a 400. If include_phone_history is false and you set phone_history_since, phone_history_since applies.
+//
+// In an app, a user has one number. A number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again and you set neither include_phone_history nor phone_history_since, nothing changes. A new number replaces the old number. The old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user.
+//
+// A client device cannot call it.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -37925,7 +38214,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateAuthorizationWithBodyWithResponse Start a consent
 	//
-	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token only from that origin. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -37934,7 +38223,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateAuthorizationWithResponse Start a consent
 	//
-	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token only from that origin. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -37943,7 +38232,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutConnectionCredentialsWithBodyWithResponse Set the credentials of a connection
 	//
-	// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+	// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -37952,7 +38241,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutConnectionCredentialsWithResponse Set the credentials of a connection
 	//
-	// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+	// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -38035,7 +38324,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExportConnectionTokenWithResponse Export the access token of a connection
 	//
-	// Returns the current access credential of a connection, for direct calls from your backend to the provider. For an oauth2_code connection, it is the OAuth access token, which the router renews first if it expires soon. For an api_key connection, it is the API key. An oauth2_code connection must have a grant that was issued to your own OAuth client, and this client must still be the OAuth client of the connector. Otherwise, and for other auth schemes, the response is a 403. If the connection has no credential, the response is a 409. The router records each export in the connector audit as token_export. A client device cannot call it.
+	// Returns the current access credential of a connection, for direct calls from your backend to the provider. For an oauth2_code connection, it is the OAuth access token, which the router renews first if it expires soon. For an api_key connection, it is the API key. An oauth2_code connection must have a grant that was issued to your own OAuth client, and this client must still be the OAuth client of the connector. Otherwise, and for other auth schemes, the response is a 403. If the connection has no credential, the response is a 409. If the connector no longer takes the owner.type of the connection, the response is a 409. The router records each export in the connector audit as token_export. A client device cannot call it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -38079,7 +38368,7 @@ type ClientWithResponsesInterface interface {
 
 	// ValidateConnectionWithBodyWithResponse Validate a connection
 	//
-	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -38088,7 +38377,7 @@ type ClientWithResponsesInterface interface {
 
 	// ValidateConnectionWithResponse Validate a connection
 	//
-	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -38167,7 +38456,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetConnectorLaunchPageWithResponse Get the launch page of a consent
 	//
-	// Returns the page at the launch_url of an authorization. A page of the origin of the return_url opens it in a popup. If the consent has no return_url, the dashboard opens it. If the return_url uses the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token>. The page waits for the handoff token from that origin, sends it to the router, and opens the authorize URL of the provider. If the authorization does not exist, or if it expired or ended, the page is the dashboard page. It has no authentication. The browser of the person opens it.
+	// Returns the page at the launch_url of an authorization. A page of the origin of the return_url opens it in a popup. If the consent has no return_url, the dashboard opens it. If the return_url uses the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token>. If the return_url uses http on a loopback host, the page also takes the token from launch_url#handoff_token=<handoff_token>. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The page waits for the handoff token from that origin, sends it to the router, and opens the authorize URL of the provider. If the authorization does not exist, or if it expired or ended, the page is the dashboard page. It has no authentication. The browser of the person opens it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -38218,11 +38507,11 @@ type ClientWithResponsesInterface interface {
 	//
 	// Creates an event destination: a URL that gets the raw provider events of the connector. The router forwards only the events of a provider app of your app, for example your Slack app. A connector can have 3 event destinations or fewer. The response contains the signing secret of the destination. No other response contains it.
 	//
-	// The router sends each event as a POST with the body, the Content-Type and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them: for Slack, until X-Slack-Request-Timestamp is 5 minutes old. A later send, for example a retry after 5 min, has only the Content-Type header of the provider: verify it with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
+	// The router sends each event as a POST. It has the body, the Content-Type, and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again. It sends it after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them. For Slack, this is until X-Slack-Request-Timestamp is 5 minutes old. A later send has only the Content-Type header of the provider, for example a retry after 5 min. Verify such a send with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
 	//
-	// A Slack reply that does not mention the bot, in a thread that the agent is not in yet, is unhandled when it arrives. If the mention that starts the thread arrives in the next 10 minutes, for example a Slack retry of the mention, the agent also answers the reply. The router does not take back the forward. The router sends no event to report that the agent answered the reply.
+	// A Slack reply that does not mention the bot can arrive before the agent joins the thread. Such a reply is unhandled when it arrives. The mention that starts the thread can arrive in the next 10 minutes, for example as a Slack retry. Then the agent also answers the reply. The router does not cancel the event that it sent for the reply. The router sends no event to report that the agent answered the reply.
 	//
-	// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The forward value of the destination has no effect on these events. The balance includes only finished work, so it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization (a top-up, a grant, a refund or an adjustment), the router can send the events again. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
+	// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The `forward` field of the destination has no effect on these events. The balance includes only finished work. For this reason, it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization, the router can send the events again. Such a change is a top-up, a grant, a refund or an adjustment. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
 	//
 	// A client device cannot call it.
 	//
@@ -38235,11 +38524,11 @@ type ClientWithResponsesInterface interface {
 	//
 	// Creates an event destination: a URL that gets the raw provider events of the connector. The router forwards only the events of a provider app of your app, for example your Slack app. A connector can have 3 event destinations or fewer. The response contains the signing secret of the destination. No other response contains it.
 	//
-	// The router sends each event as a POST with the body, the Content-Type and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them: for Slack, until X-Slack-Request-Timestamp is 5 minutes old. A later send, for example a retry after 5 min, has only the Content-Type header of the provider: verify it with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
+	// The router sends each event as a POST. It has the body, the Content-Type, and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again. It sends it after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them. For Slack, this is until X-Slack-Request-Timestamp is 5 minutes old. A later send has only the Content-Type header of the provider, for example a retry after 5 min. Verify such a send with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
 	//
-	// A Slack reply that does not mention the bot, in a thread that the agent is not in yet, is unhandled when it arrives. If the mention that starts the thread arrives in the next 10 minutes, for example a Slack retry of the mention, the agent also answers the reply. The router does not take back the forward. The router sends no event to report that the agent answered the reply.
+	// A Slack reply that does not mention the bot can arrive before the agent joins the thread. Such a reply is unhandled when it arrives. The mention that starts the thread can arrive in the next 10 minutes, for example as a Slack retry. Then the agent also answers the reply. The router does not cancel the event that it sent for the reply. The router sends no event to report that the agent answered the reply.
 	//
-	// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The forward value of the destination has no effect on these events. The balance includes only finished work, so it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization (a top-up, a grant, a refund or an adjustment), the router can send the events again. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
+	// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The `forward` field of the destination has no effect on these events. The balance includes only finished work. For this reason, it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization, the router can send the events again. Such a change is a top-up, a grant, a refund or an adjustment. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
 	//
 	// A client device cannot call it.
 	//
@@ -38409,9 +38698,17 @@ type ClientWithResponsesInterface interface {
 
 	// CreateGuestUserWithBodyWithResponse Create a guest
 	//
-	// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID, a Stream token with the role guest for the chat and video SDKs, and a refresh_secret to get a new token after this token expires. For the router, a guest is a normal end user: the sessions of a guest belong only to the guest. But a guest ID is not a secret: it is the author of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to three callers only. These callers are the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
-	// A refresh_secret works once. If a used secret comes again within 30 seconds of its use, the router creates a new guest, and the current secret of the guest continues to work. If a used secret comes again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if the guest has a secret that has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
-	// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter, unless the app turned off anonymous callers. In proxy mode, a page can call it with an anonymous token that has app_id. If the app turned off guests, or the organization is suspended, the response is a 403. One IP address can create 60 new guests of an app in an hour, and the router counts an IPv6 address by its /64. The router does not count the requests of the app backend. A client device can call it.
+	// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID and a Stream token with the role guest. The token is for the chat and video SDKs. The response also has a refresh_secret, to get a new token after this token expires.
+	//
+	// For the router, a guest is a normal end user. The sessions of a guest belong only to the guest. But a guest ID is not a secret. The guest ID is the author ID of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to these three callers only: the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
+	//
+	// A refresh_secret works once. If a caller sends a used secret again within 30 seconds of its use, the router creates a new guest. The current secret of the guest continues to work. If a caller sends a used secret again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if a secret of the guest has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
+	//
+	// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter. If the app disables anonymous callers, a page cannot do this. In proxy mode, a page can call it with an anonymous token that has app_id. If the app disables guests or the organization is suspended, the response is a 403.
+	//
+	// One IP address can create 60 new guests of an app in an hour. The router counts an IPv6 address by its /64. The router does not count the requests of the app backend.
+	//
+	// A client device can call it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -38420,9 +38717,17 @@ type ClientWithResponsesInterface interface {
 
 	// CreateGuestUserWithResponse Create a guest
 	//
-	// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID, a Stream token with the role guest for the chat and video SDKs, and a refresh_secret to get a new token after this token expires. For the router, a guest is a normal end user: the sessions of a guest belong only to the guest. But a guest ID is not a secret: it is the author of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to three callers only. These callers are the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
-	// A refresh_secret works once. If a used secret comes again within 30 seconds of its use, the router creates a new guest, and the current secret of the guest continues to work. If a used secret comes again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if the guest has a secret that has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
-	// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter, unless the app turned off anonymous callers. In proxy mode, a page can call it with an anonymous token that has app_id. If the app turned off guests, or the organization is suspended, the response is a 403. One IP address can create 60 new guests of an app in an hour, and the router counts an IPv6 address by its /64. The router does not count the requests of the app backend. A client device can call it.
+	// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID and a Stream token with the role guest. The token is for the chat and video SDKs. The response also has a refresh_secret, to get a new token after this token expires.
+	//
+	// For the router, a guest is a normal end user. The sessions of a guest belong only to the guest. But a guest ID is not a secret. The guest ID is the author ID of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to these three callers only: the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
+	//
+	// A refresh_secret works once. If a caller sends a used secret again within 30 seconds of its use, the router creates a new guest. The current secret of the guest continues to work. If a caller sends a used secret again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if a secret of the guest has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
+	//
+	// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter. If the app disables anonymous callers, a page cannot do this. In proxy mode, a page can call it with an anonymous token that has app_id. If the app disables guests or the organization is suspended, the response is a 403.
+	//
+	// One IP address can create 60 new guests of an app in an hour. The router counts an IPv6 address by its /64. The router does not count the requests of the app backend.
+	//
+	// A client device can call it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -38829,14 +39134,24 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSessionWithBodyWithResponse Create a session
 	//
-	// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call. The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
-	// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the session cannot set call: the response is a 403 forbidden.
-	// For a server-side caller, each connection in connector_bindings must be a connection of the user in the user_id claim of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the session leaves the binding out and sends a connector_unavailable event (no_selection).
-	// The router stores instructions only for the running session. A fork that sets config_id and a fork of a session that does not run now use the instructions of the agent config. So does a text session that continues in another router process.
-	// If the session starts with a floor_control model, it uses that model again when it opens again. Otherwise, it uses the floor_control of the agent config at that time.
-	// The session stores return_url, also for a continued session and a fork.
+	// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call.
+	//
+	// The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
+	//
+	// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the request cannot set call. Then the response is a 403 forbidden.
+	//
+	// For a server-side caller, each connection in connector_bindings must be a connection of the user_id of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the router leaves the binding out. The router sends a connector_unavailable event (no_selection).
+	//
+	// The router stores instructions only for the running session. A fork that sets config_id uses the instructions of the agent config. A fork of a session that does not run now also uses them. A text session that continues in another router process also uses them.
+	//
+	// If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
+	//
+	// The router stores return_url for a new session, a continued session and a fork.
+	//
 	// With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
-	// For phone.voicemail: if the vendor gives no verdict and nobody speaks to the agent for 40 seconds after the answer, the call counts as a machine. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+	//
+	// With phone.voicemail, the vendor can give no verdict for a call. Then the router treats the call as a machine if nobody speaks to the agent in the 40 seconds after the answer. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+	//
 	// A client device can call it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -38846,14 +39161,24 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSessionWithResponse Create a session
 	//
-	// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call. The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
-	// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the session cannot set call: the response is a 403 forbidden.
-	// For a server-side caller, each connection in connector_bindings must be a connection of the user in the user_id claim of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the session leaves the binding out and sends a connector_unavailable event (no_selection).
-	// The router stores instructions only for the running session. A fork that sets config_id and a fork of a session that does not run now use the instructions of the agent config. So does a text session that continues in another router process.
-	// If the session starts with a floor_control model, it uses that model again when it opens again. Otherwise, it uses the floor_control of the agent config at that time.
-	// The session stores return_url, also for a continued session and a fork.
+	// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call.
+	//
+	// The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
+	//
+	// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the request cannot set call. Then the response is a 403 forbidden.
+	//
+	// For a server-side caller, each connection in connector_bindings must be a connection of the user_id of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the router leaves the binding out. The router sends a connector_unavailable event (no_selection).
+	//
+	// The router stores instructions only for the running session. A fork that sets config_id uses the instructions of the agent config. A fork of a session that does not run now also uses them. A text session that continues in another router process also uses them.
+	//
+	// If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
+	//
+	// The router stores return_url for a new session, a continued session and a fork.
+	//
 	// With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
-	// For phone.voicemail: if the vendor gives no verdict and nobody speaks to the agent for 40 seconds after the answer, the call counts as a machine. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+	//
+	// With phone.voicemail, the vendor can give no verdict for a call. Then the router treats the call as a machine if nobody speaks to the agent in the 40 seconds after the answer. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+	//
 	// A client device can call it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -39491,7 +39816,15 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateUserWithBodyWithResponse Link a user to a phone number
 	//
-	// Links a user of the app and a phone number as one person. After the link, the app chat of the person and their texts and calls from the number share one omni-channel with each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number each have access to the episode cards of the other. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls. The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, the earlier conversations of the number and a conversation in progress do not move from their omni-channel. The app chat of the user has no access to their cards. Otherwise, if the person already had an omni-channel for each, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on the SMS, WhatsApp or iMessage thread of the number gets none of the messages of the thread from before the link. If you set include_phone_history to true, the user reads all of the past of the number. If you set phone_history_since, the user reads the past of the number from that time. The user reads this past in the cards of the number and in the sessions on its threads. No message moves. If you set both include_phone_history true and phone_history_since, the response is a 400. With include_phone_history false and phone_history_since, phone_history_since applies. In an app, a user has one number, and a number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again with neither field, nothing changes. A new number replaces the old number, and the old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user. A client device cannot call it.
+	// Links a user of the app and a phone number as one person. After the link, the app chat of the person and the texts and calls from the number share one omni-channel. There is one omni-channel for each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number share their episode cards. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls.
+	//
+	// The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, these rules apply. The earlier conversations of the number do not move to the shared omni-channel. A conversation in progress does not move either. The app chat of the user has no access to the cards of these conversations. If episode_cards is not record or on at the time of the link, and the app chat and the number each had an omni-channel before the link, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on a thread of the number gets no message from before the link. The thread is an SMS, WhatsApp or iMessage thread.
+	//
+	// If you set include_phone_history to true, the user has access to all of the past of the number. If you set phone_history_since, the user has access to the past of the number from that time. The user has access to this past in the cards of the number and in the sessions on its threads. The router moves no message. You cannot set both include_phone_history to true and phone_history_since. If you do, the response is a 400. If include_phone_history is false and you set phone_history_since, phone_history_since applies.
+	//
+	// In an app, a user has one number. A number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again and you set neither include_phone_history nor phone_history_since, nothing changes. A new number replaces the old number. The old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user.
+	//
+	// A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -39500,7 +39833,15 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateUserWithResponse Link a user to a phone number
 	//
-	// Links a user of the app and a phone number as one person. After the link, the app chat of the person and their texts and calls from the number share one omni-channel with each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number each have access to the episode cards of the other. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls. The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, the earlier conversations of the number and a conversation in progress do not move from their omni-channel. The app chat of the user has no access to their cards. Otherwise, if the person already had an omni-channel for each, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on the SMS, WhatsApp or iMessage thread of the number gets none of the messages of the thread from before the link. If you set include_phone_history to true, the user reads all of the past of the number. If you set phone_history_since, the user reads the past of the number from that time. The user reads this past in the cards of the number and in the sessions on its threads. No message moves. If you set both include_phone_history true and phone_history_since, the response is a 400. With include_phone_history false and phone_history_since, phone_history_since applies. In an app, a user has one number, and a number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again with neither field, nothing changes. A new number replaces the old number, and the old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user. A client device cannot call it.
+	// Links a user of the app and a phone number as one person. After the link, the app chat of the person and the texts and calls from the number share one omni-channel. There is one omni-channel for each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number share their episode cards. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls.
+	//
+	// The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, these rules apply. The earlier conversations of the number do not move to the shared omni-channel. A conversation in progress does not move either. The app chat of the user has no access to the cards of these conversations. If episode_cards is not record or on at the time of the link, and the app chat and the number each had an omni-channel before the link, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on a thread of the number gets no message from before the link. The thread is an SMS, WhatsApp or iMessage thread.
+	//
+	// If you set include_phone_history to true, the user has access to all of the past of the number. If you set phone_history_since, the user has access to the past of the number from that time. The user has access to this past in the cards of the number and in the sessions on its threads. The router moves no message. You cannot set both include_phone_history to true and phone_history_since. If you do, the response is a 400. If include_phone_history is false and you set phone_history_since, phone_history_since applies.
+	//
+	// In an app, a user has one number. A number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again and you set neither include_phone_history nor phone_history_since, nothing changes. A new number replaces the old number. The old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user.
+	//
+	// A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -45836,6 +46177,8 @@ type CreateAuthorizationResponse struct {
 	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -45874,6 +46217,11 @@ func (r CreateAuthorizationResponse) GetJSON403() *Forbidden {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r CreateAuthorizationResponse) GetJSON404() *NotFound {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateAuthorizationResponse) GetJSON409() *ErrorResponse {
+	return r.JSON409
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -47117,6 +47465,8 @@ type ValidateConnectionResponse struct {
 	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -47155,6 +47505,11 @@ func (r ValidateConnectionResponse) GetJSON403() *Forbidden {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r ValidateConnectionResponse) GetJSON404() *NotFound {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ValidateConnectionResponse) GetJSON409() *ErrorResponse {
+	return r.JSON409
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -53347,6 +53702,8 @@ type CreateSessionResponse struct {
 	JSON404 *NotFound
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *ErrorResponse
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -53390,6 +53747,11 @@ func (r CreateSessionResponse) GetJSON404() *NotFound {
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r CreateSessionResponse) GetJSON409() *ErrorResponse {
 	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateSessionResponse) GetJSON429() *ErrorResponse {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -70042,7 +70404,7 @@ func (c *ClientWithResponses) GetConnectionWithResponse(ctx context.Context, id 
 
 // CreateAuthorizationWithBodyWithResponse Start a consent
 //
-// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token only from that origin. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -70057,7 +70419,7 @@ func (c *ClientWithResponses) CreateAuthorizationWithBodyWithResponse(ctx contex
 
 // CreateAuthorizationWithResponse Start a consent
 //
-// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token only from that origin. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -70072,7 +70434,7 @@ func (c *ClientWithResponses) CreateAuthorizationWithResponse(ctx context.Contex
 
 // PutConnectionCredentialsWithBodyWithResponse Set the credentials of a connection
 //
-// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -70087,7 +70449,7 @@ func (c *ClientWithResponses) PutConnectionCredentialsWithBodyWithResponse(ctx c
 
 // PutConnectionCredentialsWithResponse Set the credentials of a connection
 //
-// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+// Stores the credentials for the auth_scheme of the connection and connects it. expected_revision must be the current revision of the connection. Otherwise, the response is a 409. For oauth2_client_credentials, the router gets a token with the client at once. For oauth2_code, the values are a grant that the provider issued. refresh_token is optional. expires_at is a time in RFC 3339 format. scope has the granted scopes, with the scope separator of the connector. The endpoints and the client of the grant come from the connector. For a bearer, api_key or none connection, the save also moves the connection to the latest revision of the connector, if that revision accepts the auth_scheme and the inputs of the connection. If the revision of such a connection is broken and the latest revision does not accept the connection, the response is a 400. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -70212,7 +70574,7 @@ func (c *ClientWithResponses) ProxyConnectionPutWithBodyWithResponse(ctx context
 
 // ExportConnectionTokenWithResponse Export the access token of a connection
 //
-// Returns the current access credential of a connection, for direct calls from your backend to the provider. For an oauth2_code connection, it is the OAuth access token, which the router renews first if it expires soon. For an api_key connection, it is the API key. An oauth2_code connection must have a grant that was issued to your own OAuth client, and this client must still be the OAuth client of the connector. Otherwise, and for other auth schemes, the response is a 403. If the connection has no credential, the response is a 409. The router records each export in the connector audit as token_export. A client device cannot call it.
+// Returns the current access credential of a connection, for direct calls from your backend to the provider. For an oauth2_code connection, it is the OAuth access token, which the router renews first if it expires soon. For an api_key connection, it is the API key. An oauth2_code connection must have a grant that was issued to your own OAuth client, and this client must still be the OAuth client of the connector. Otherwise, and for other auth schemes, the response is a 403. If the connection has no credential, the response is a 409. If the connector no longer takes the owner.type of the connection, the response is a 409. The router records each export in the connector audit as token_export. A client device cannot call it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -70280,7 +70642,7 @@ func (c *ClientWithResponses) ApproveConnectionToolsWithResponse(ctx context.Con
 
 // ValidateConnectionWithBodyWithResponse Validate a connection
 //
-// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -70295,7 +70657,7 @@ func (c *ClientWithResponses) ValidateConnectionWithBodyWithResponse(ctx context
 
 // ValidateConnectionWithResponse Validate a connection
 //
-// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -70416,7 +70778,7 @@ func (c *ClientWithResponses) FinishConnectorConsentWithResponse(ctx context.Con
 
 // GetConnectorLaunchPageWithResponse Get the launch page of a consent
 //
-// Returns the page at the launch_url of an authorization. A page of the origin of the return_url opens it in a popup. If the consent has no return_url, the dashboard opens it. If the return_url uses the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token>. The page waits for the handoff token from that origin, sends it to the router, and opens the authorize URL of the provider. If the authorization does not exist, or if it expired or ended, the page is the dashboard page. It has no authentication. The browser of the person opens it.
+// Returns the page at the launch_url of an authorization. A page of the origin of the return_url opens it in a popup. If the consent has no return_url, the dashboard opens it. If the return_url uses the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token>. If the return_url uses http on a loopback host, the page also takes the token from launch_url#handoff_token=<handoff_token>. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The page waits for the handoff token from that origin, sends it to the router, and opens the authorize URL of the provider. If the authorization does not exist, or if it expired or ended, the page is the dashboard page. It has no authentication. The browser of the person opens it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -70497,11 +70859,11 @@ func (c *ClientWithResponses) ListConnectorEventDestinationsWithResponse(ctx con
 //
 // Creates an event destination: a URL that gets the raw provider events of the connector. The router forwards only the events of a provider app of your app, for example your Slack app. A connector can have 3 event destinations or fewer. The response contains the signing secret of the destination. No other response contains it.
 //
-// The router sends each event as a POST with the body, the Content-Type and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them: for Slack, until X-Slack-Request-Timestamp is 5 minutes old. A later send, for example a retry after 5 min, has only the Content-Type header of the provider: verify it with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
+// The router sends each event as a POST. It has the body, the Content-Type, and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again. It sends it after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them. For Slack, this is until X-Slack-Request-Timestamp is 5 minutes old. A later send has only the Content-Type header of the provider, for example a retry after 5 min. Verify such a send with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
 //
-// A Slack reply that does not mention the bot, in a thread that the agent is not in yet, is unhandled when it arrives. If the mention that starts the thread arrives in the next 10 minutes, for example a Slack retry of the mention, the agent also answers the reply. The router does not take back the forward. The router sends no event to report that the agent answered the reply.
+// A Slack reply that does not mention the bot can arrive before the agent joins the thread. Such a reply is unhandled when it arrives. The mention that starts the thread can arrive in the next 10 minutes, for example as a Slack retry. Then the agent also answers the reply. The router does not cancel the event that it sent for the reply. The router sends no event to report that the agent answered the reply.
 //
-// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The forward value of the destination has no effect on these events. The balance includes only finished work, so it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization (a top-up, a grant, a refund or an adjustment), the router can send the events again. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
+// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The `forward` field of the destination has no effect on these events. The balance includes only finished work. For this reason, it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization, the router can send the events again. Such a change is a top-up, a grant, a refund or an adjustment. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
 //
 // A client device cannot call it.
 //
@@ -70520,11 +70882,11 @@ func (c *ClientWithResponses) CreateConnectorEventDestinationWithBodyWithRespons
 //
 // Creates an event destination: a URL that gets the raw provider events of the connector. The router forwards only the events of a provider app of your app, for example your Slack app. A connector can have 3 event destinations or fewer. The response contains the signing secret of the destination. No other response contains it.
 //
-// The router sends each event as a POST with the body, the Content-Type and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them: for Slack, until X-Slack-Request-Timestamp is 5 minutes old. A later send, for example a retry after 5 min, has only the Content-Type header of the provider: verify it with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
+// The router sends each event as a POST. It has the body, the Content-Type, and the signature and timestamp headers of the provider. It adds the Standard Webhooks headers webhook-id, webhook-timestamp and webhook-signature. After a 2xx response, the router does not send the event again. After a 5xx, a 429 or no response, the router sends the event again. It sends it after 5 s, 5 min, 30 min and 2 h. After other responses, the router does not send the event again. The signature headers of the provider are present only while the check of the provider accepts them. For Slack, this is until X-Slack-Request-Timestamp is 5 minutes old. A later send has only the Content-Type header of the provider, for example a retry after 5 min. Verify such a send with webhook-signature. The webhook-id is the same for all sends of one provider event. The router makes it from the event ID of the provider. For Slack, it is event_id, or trigger_id for an interaction. If the event has no ID, the router makes it from the body.
 //
-// A Slack reply that does not mention the bot, in a thread that the agent is not in yet, is unhandled when it arrives. If the mention that starts the thread arrives in the next 10 minutes, for example a Slack retry of the mention, the agent also answers the reply. The router does not take back the forward. The router sends no event to report that the agent answered the reply.
+// A Slack reply that does not mention the bot can arrive before the agent joins the thread. Such a reply is unhandled when it arrives. The mention that starts the thread can arrive in the next 10 minutes, for example as a Slack retry. Then the agent also answers the reply. The router does not cancel the event that it sent for the reply. The router sends no event to report that the agent answered the reply.
 //
-// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The forward value of the destination has no effect on these events. The balance includes only finished work, so it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization (a top-up, a grant, a refund or an adjustment), the router can send the events again. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
+// With the connector ID `stream`, the destination gets the events of the router. These events need no provider app. The router sends `account.balance_low` when the balance of the organization is at or below its warning threshold. It sends `account.balance_exhausted` when the balance is 0 or lower. The router sends each event once for each crossing, to all `stream` destinations of all apps of the organization. The `forward` field of the destination has no effect on these events. The balance includes only finished work. For this reason, it can be higher than X-Stream-Balance-Micros. After a change to the credit of the organization, the router can send the events again. Such a change is a top-up, a grant, a refund or an adjustment. The body is `{type, timestamp, data: {organization_id, app_id, balance_micros, threshold_micros, tier}}`. The webhook-id is `balance:<organization>:<kind>:<granted_micros>`.
 //
 // A client device cannot call it.
 //
@@ -70796,9 +71158,17 @@ func (c *ClientWithResponses) AnswerConversationToolApprovalWithResponse(ctx con
 
 // CreateGuestUserWithBodyWithResponse Create a guest
 //
-// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID, a Stream token with the role guest for the chat and video SDKs, and a refresh_secret to get a new token after this token expires. For the router, a guest is a normal end user: the sessions of a guest belong only to the guest. But a guest ID is not a secret: it is the author of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to three callers only. These callers are the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
-// A refresh_secret works once. If a used secret comes again within 30 seconds of its use, the router creates a new guest, and the current secret of the guest continues to work. If a used secret comes again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if the guest has a secret that has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
-// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter, unless the app turned off anonymous callers. In proxy mode, a page can call it with an anonymous token that has app_id. If the app turned off guests, or the organization is suspended, the response is a 403. One IP address can create 60 new guests of an app in an hour, and the router counts an IPv6 address by its /64. The router does not count the requests of the app backend. A client device can call it.
+// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID and a Stream token with the role guest. The token is for the chat and video SDKs. The response also has a refresh_secret, to get a new token after this token expires.
+//
+// For the router, a guest is a normal end user. The sessions of a guest belong only to the guest. But a guest ID is not a secret. The guest ID is the author ID of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to these three callers only: the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
+//
+// A refresh_secret works once. If a caller sends a used secret again within 30 seconds of its use, the router creates a new guest. The current secret of the guest continues to work. If a caller sends a used secret again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if a secret of the guest has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
+//
+// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter. If the app disables anonymous callers, a page cannot do this. In proxy mode, a page can call it with an anonymous token that has app_id. If the app disables guests or the organization is suspended, the response is a 403.
+//
+// One IP address can create 60 new guests of an app in an hour. The router counts an IPv6 address by its /64. The router does not count the requests of the app backend.
+//
+// A client device can call it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -70813,9 +71183,17 @@ func (c *ClientWithResponses) CreateGuestUserWithBodyWithResponse(ctx context.Co
 
 // CreateGuestUserWithResponse Create a guest
 //
-// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID, a Stream token with the role guest for the chat and video SDKs, and a refresh_secret to get a new token after this token expires. For the router, a guest is a normal end user: the sessions of a guest belong only to the guest. But a guest ID is not a secret: it is the author of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to three callers only. These callers are the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
-// A refresh_secret works once. If a used secret comes again within 30 seconds of its use, the router creates a new guest, and the current secret of the guest continues to work. If a used secret comes again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if the guest has a secret that has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
-// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter, unless the app turned off anonymous callers. In proxy mode, a page can call it with an anonymous token that has app_id. If the app turned off guests, or the organization is suspended, the response is a 403. One IP address can create 60 new guests of an app in an hour, and the router counts an IPv6 address by its /64. The router does not count the requests of the app backend. A client device can call it.
+// Creates a guest, so that a person can talk to an agent before they sign up. The response has a user ID and a Stream token with the role guest. The token is for the chat and video SDKs. The response also has a refresh_secret, to get a new token after this token expires.
+//
+// For the router, a guest is a normal end user. The sessions of a guest belong only to the guest. But a guest ID is not a secret. The guest ID is the author ID of the messages of the guest. So a caller cannot get the conversations of a guest with only the guest ID. The router gives a token for an existing guest to these three callers only: the app backend, a caller with the valid token of the guest, and a caller with the last refresh_secret of the guest. For any other caller with an ID, the router creates a new guest.
+//
+// A refresh_secret works once. If a caller sends a used secret again within 30 seconds of its use, the router creates a new guest. The current secret of the guest continues to work. If a caller sends a used secret again later, the router deletes all secrets of the guest. Then only the app backend can give the guest a new secret. After a refresh with the token of the guest, the response has no refresh_secret if a secret of the guest has not expired. That secret continues to work. The response also has no refresh_secret if the router deleted all secrets of the guest.
+//
+// Call it from the app backend with a server-side token, or from a page with the token of the guest. In api_key mode, a page can also call it with only the api_key query parameter. If the app disables anonymous callers, a page cannot do this. In proxy mode, a page can call it with an anonymous token that has app_id. If the app disables guests or the organization is suspended, the response is a 403.
+//
+// One IP address can create 60 new guests of an app in an hour. The router counts an IPv6 address by its /64. The router does not count the requests of the app backend.
+//
+// A client device can call it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -71492,14 +71870,24 @@ func (c *ClientWithResponses) ListScheduledTaskRunsWithResponse(ctx context.Cont
 
 // CreateSessionWithBodyWithResponse Create a session
 //
-// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call. The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
-// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the session cannot set call: the response is a 403 forbidden.
-// For a server-side caller, each connection in connector_bindings must be a connection of the user in the user_id claim of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the session leaves the binding out and sends a connector_unavailable event (no_selection).
-// The router stores instructions only for the running session. A fork that sets config_id and a fork of a session that does not run now use the instructions of the agent config. So does a text session that continues in another router process.
-// If the session starts with a floor_control model, it uses that model again when it opens again. Otherwise, it uses the floor_control of the agent config at that time.
-// The session stores return_url, also for a continued session and a fork.
+// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call.
+//
+// The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
+//
+// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the request cannot set call. Then the response is a 403 forbidden.
+//
+// For a server-side caller, each connection in connector_bindings must be a connection of the user_id of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the router leaves the binding out. The router sends a connector_unavailable event (no_selection).
+//
+// The router stores instructions only for the running session. A fork that sets config_id uses the instructions of the agent config. A fork of a session that does not run now also uses them. A text session that continues in another router process also uses them.
+//
+// If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
+//
+// The router stores return_url for a new session, a continued session and a fork.
+//
 // With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
-// For phone.voicemail: if the vendor gives no verdict and nobody speaks to the agent for 40 seconds after the answer, the call counts as a machine. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+//
+// With phone.voicemail, the vendor can give no verdict for a call. Then the router treats the call as a machine if nobody speaks to the agent in the 40 seconds after the answer. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+//
 // A client device can call it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -71515,14 +71903,24 @@ func (c *ClientWithResponses) CreateSessionWithBodyWithResponse(ctx context.Cont
 
 // CreateSessionWithResponse Create a session
 //
-// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call. The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
-// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the session cannot set call: the response is a 403 forbidden.
-// For a server-side caller, each connection in connector_bindings must be a connection of the user in the user_id claim of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the session leaves the binding out and sends a connector_unavailable event (no_selection).
-// The router stores instructions only for the running session. A fork that sets config_id and a fork of a session that does not run now use the instructions of the agent config. So does a text session that continues in another router process.
-// If the session starts with a floor_control model, it uses that model again when it opens again. Otherwise, it uses the floor_control of the agent config at that time.
-// The session stores return_url, also for a continued session and a fork.
+// Creates a session of an agent. If start_voice is true, the operation returns when the agent is on the call.
+//
+// The router sends each call of a tool that you declare in the request to the events socket. The caller answers each call.
+//
+// If the Stream call in call does not exist, the agent creates it when it joins. If that call is in a different Stream app from the session, the response is a 400 invalid_request. If the Stream app of the session is shared with other customers, the request cannot set call. Then the response is a 403 forbidden.
+//
+// For a server-side caller, each connection in connector_bindings must be a connection of the user_id of the token. You cannot set a connection for a binding that has a fixed connection. If the caller has no connection or more than one for a required binding, the session fails. For an optional binding, the router leaves the binding out. The router sends a connector_unavailable event (no_selection).
+//
+// The router stores instructions only for the running session. A fork that sets config_id uses the instructions of the agent config. A fork of a session that does not run now also uses them. A text session that continues in another router process also uses them.
+//
+// If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
+//
+// The router stores return_url for a new session, a continued session and a fork.
+//
 // With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
-// For phone.voicemail: if the vendor gives no verdict and nobody speaks to the agent for 40 seconds after the answer, the call counts as a machine. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+//
+// With phone.voicemail, the vendor can give no verdict for a call. Then the router treats the call as a machine if nobody speaks to the agent in the 40 seconds after the answer. The agent ends a call to a fax. A speech-to-speech session must not set the action leave_message.
+//
 // A client device can call it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -72526,7 +72924,15 @@ func (c *ClientWithResponses) GetUserWithResponse(ctx context.Context, userId st
 
 // UpdateUserWithBodyWithResponse Link a user to a phone number
 //
-// Links a user of the app and a phone number as one person. After the link, the app chat of the person and their texts and calls from the number share one omni-channel with each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number each have access to the episode cards of the other. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls. The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, the earlier conversations of the number and a conversation in progress do not move from their omni-channel. The app chat of the user has no access to their cards. Otherwise, if the person already had an omni-channel for each, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on the SMS, WhatsApp or iMessage thread of the number gets none of the messages of the thread from before the link. If you set include_phone_history to true, the user reads all of the past of the number. If you set phone_history_since, the user reads the past of the number from that time. The user reads this past in the cards of the number and in the sessions on its threads. No message moves. If you set both include_phone_history true and phone_history_since, the response is a 400. With include_phone_history false and phone_history_since, phone_history_since applies. In an app, a user has one number, and a number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again with neither field, nothing changes. A new number replaces the old number, and the old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user. A client device cannot call it.
+// Links a user of the app and a phone number as one person. After the link, the app chat of the person and the texts and calls from the number share one omni-channel. There is one omni-channel for each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number share their episode cards. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls.
+//
+// The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, these rules apply. The earlier conversations of the number do not move to the shared omni-channel. A conversation in progress does not move either. The app chat of the user has no access to the cards of these conversations. If episode_cards is not record or on at the time of the link, and the app chat and the number each had an omni-channel before the link, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on a thread of the number gets no message from before the link. The thread is an SMS, WhatsApp or iMessage thread.
+//
+// If you set include_phone_history to true, the user has access to all of the past of the number. If you set phone_history_since, the user has access to the past of the number from that time. The user has access to this past in the cards of the number and in the sessions on its threads. The router moves no message. You cannot set both include_phone_history to true and phone_history_since. If you do, the response is a 400. If include_phone_history is false and you set phone_history_since, phone_history_since applies.
+//
+// In an app, a user has one number. A number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again and you set neither include_phone_history nor phone_history_since, nothing changes. A new number replaces the old number. The old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user.
+//
+// A client device cannot call it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -72541,7 +72947,15 @@ func (c *ClientWithResponses) UpdateUserWithBodyWithResponse(ctx context.Context
 
 // UpdateUserWithResponse Link a user to a phone number
 //
-// Links a user of the app and a phone number as one person. After the link, the app chat of the person and their texts and calls from the number share one omni-channel with each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number each have access to the episode cards of the other. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls. The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, the earlier conversations of the number and a conversation in progress do not move from their omni-channel. The app chat of the user has no access to their cards. Otherwise, if the person already had an omni-channel for each, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on the SMS, WhatsApp or iMessage thread of the number gets none of the messages of the thread from before the link. If you set include_phone_history to true, the user reads all of the past of the number. If you set phone_history_since, the user reads the past of the number from that time. The user reads this past in the cards of the number and in the sessions on its threads. No message moves. If you set both include_phone_history true and phone_history_since, the response is a 400. With include_phone_history false and phone_history_since, phone_history_since applies. In an app, a user has one number, and a number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again with neither field, nothing changes. A new number replaces the old number, and the old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user. A client device cannot call it.
+// Links a user of the app and a phone number as one person. After the link, the app chat of the person and the texts and calls from the number share one omni-channel. There is one omni-channel for each agent of the app. The app chat and the SMS, WhatsApp and iMessage threads of the number share their episode cards. A call from the number has access only to the episode cards of the number. The app chat has no access to the cards of the calls.
+//
+// The past of the number before the link is not part of the omni-channel. If the agent has episode_cards set to record or on at the time of the link, these rules apply. The earlier conversations of the number do not move to the shared omni-channel. A conversation in progress does not move either. The app chat of the user has no access to the cards of these conversations. If episode_cards is not record or on at the time of the link, and the app chat and the number each had an omni-channel before the link, both use the older one. The user has no access to the earlier cards of the number, including after the agent turns on episode_cards. If the agent has episode_cards set to record or on, a session on a thread of the number gets no message from before the link. The thread is an SMS, WhatsApp or iMessage thread.
+//
+// If you set include_phone_history to true, the user has access to all of the past of the number. If you set phone_history_since, the user has access to the past of the number from that time. The user has access to this past in the cards of the number and in the sessions on its threads. The router moves no message. You cannot set both include_phone_history to true and phone_history_since. If you do, the response is a 400. If include_phone_history is false and you set phone_history_since, phone_history_since applies.
+//
+// In an app, a user has one number. A number has one user. If another user of the app has the number, the response is a 409 phone_taken. The same user ID in another Stream app is another person. If you set the same number again and you set neither include_phone_history nor phone_history_since, nothing changes. A new number replaces the old number. The old number then has no access to the cards of the user. With null, the router unlinks the number. That number then has no access to the cards of the user.
+//
+// A client device cannot call it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -80571,6 +80985,13 @@ func ParseCreateAuthorizationResponse(rsp *http.Response) (*CreateAuthorizationR
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -82076,6 +82497,13 @@ func ParseValidateConnectionResponse(rsp *http.Response) (*ValidateConnectionRes
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalError
@@ -89376,6 +89804,13 @@ func ParseCreateSessionResponse(rsp *http.Response) (*CreateSessionResponse, err
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalError
