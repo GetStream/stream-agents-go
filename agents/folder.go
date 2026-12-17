@@ -310,7 +310,7 @@ func (t *toolGroupList) UnmarshalYAML(node *yaml.Node) error {
 	if node.Kind == yaml.MappingNode {
 		return fmt.Errorf("line %d: tools is a list of groups, each with a name and its tools, such as "+
 			"- {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now "+
-			"loading: summary, and output_retention moves onto each group and connector", node.Line)
+			"loading: summary, and output_retention moves onto each group", node.Line)
 	}
 	if node.Kind != yaml.SequenceNode {
 		return fmt.Errorf("line %d: tools must be a list of groups", node.Line)

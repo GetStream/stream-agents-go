@@ -439,8 +439,8 @@ func TestAToolGroupThatSaysTooLittleOrTooMuchIsRefused(t *testing.T) {
 // definitions.
 func TestToolGroupsAreRefusedTheSameAsInEverySDK(t *testing.T) {
 	for _, row := range []struct{ declared, reason string }{
-		{"tools:\n  progressive: true\n", "tools is a list of groups, each with a name and its tools, such as - {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now loading: summary, and output_retention moves onto each group and connector"},
-		{"tools: {}\n", "tools is a list of groups, each with a name and its tools, such as - {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now loading: summary, and output_retention moves onto each group and connector"},
+		{"tools:\n  progressive: true\n", "tools is a list of groups, each with a name and its tools, such as - {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now loading: summary, and output_retention moves onto each group"},
+		{"tools: {}\n", "tools is a list of groups, each with a name and its tools, such as - {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now loading: summary, and output_retention moves onto each group"},
 		{"tools: lookup_order\n", "tools must be a list of groups"},
 		{"tools:\n  - lookup_order\n", "a tool group is a mapping with a name and its tools"},
 		{"tools:\n  - ~\n", "a tool group is a mapping with a name and its tools"},
