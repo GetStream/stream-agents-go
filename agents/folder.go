@@ -329,7 +329,7 @@ func (t *toolGroupList) UnmarshalYAML(node *yaml.Node) error {
 			first := slices.MinFunc(unknown, func(a, b *yaml.Node) int { return strings.Compare(a.Value, b.Value) })
 			return fmt.Errorf("line %d: unknown tool group setting: %s", first.Line, first.Value)
 		}
-		name := keyValue(item, "name")
+		name := resolved(keyValue(item, "name"))
 		switch {
 		case emptyNode(name):
 			return fmt.Errorf("line %d: a tool group needs a name", item.Line)
@@ -338,16 +338,17 @@ func (t *toolGroupList) UnmarshalYAML(node *yaml.Node) error {
 		case name.ShortTag() != "!!str" || !toolGroupName.MatchString(name.Value):
 			return fmt.Errorf("line %d: tool group %q: %s", name.Line, name.Value, toolGroupNameForm)
 		}
-		tools := keyValue(item, "tools")
+		tools := resolved(keyValue(item, "tools"))
 		if tools == nil || tools.Kind != yaml.SequenceNode || len(tools.Content) == 0 {
 			return fmt.Errorf("line %d: tool group %q names no tools", item.Line, name.Value)
 		}
 		for _, tool := range tools.Content {
+			tool = resolved(tool)
 			if tool.Kind != yaml.ScalarNode || tool.ShortTag() != "!!str" {
 				return fmt.Errorf("line %d: tool group %q should name its tools as text", tool.Line, name.Value)
 			}
 		}
-		if loading := keyValue(item, "loading"); !emptyNode(loading) {
+		if loading := resolved(keyValue(item, "loading")); !emptyNode(loading) {
 			switch {
 			case loading.Kind != yaml.ScalarNode:
 				return fmt.Errorf("line %d: tool group %q: loading is %s", loading.Line, name.Value,
@@ -357,7 +358,7 @@ func (t *toolGroupList) UnmarshalYAML(node *yaml.Node) error {
 					strings.Join(toolLoadings, ", "), loading.Value)
 			}
 		}
-		if retention := keyValue(item, "output_retention"); !emptyNode(retention) {
+		if retention := resolved(keyValue(item, "output_retention")); !emptyNode(retention) {
 			switch {
 			case retention.Kind != yaml.ScalarNode:
 				return fmt.Errorf("line %d: tool group %q: %s", retention.Line, name.Value, toolOutputRetentionForm)
@@ -535,6 +536,14 @@ func knownKeys(node *yaml.Node, keys []string, what string) error {
 // emptyNode is a key left out, a null, or an empty string.
 func emptyNode(node *yaml.Node) bool {
 	return node == nil || node.Kind == yaml.ScalarNode && (node.ShortTag() == "!!null" || node.Value == "")
+}
+
+// resolved is the node an alias names, or the node itself.
+func resolved(node *yaml.Node) *yaml.Node {
+	if node != nil && node.Kind == yaml.AliasNode {
+		return node.Alias
+	}
+	return node
 }
 
 // keyValue is the value of the mapping's key, or nil when the mapping does not have it.
