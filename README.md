@@ -15,6 +15,20 @@ Go SDK for the open source [Stream Agents framework](https://github.com/GetStrea
 * **Performance and edge.** The backend is fast and is written in Go. The hosted version runs on
   an edge network around the world. WARP gives fast audio.
 
+## Quick Links
+
+- [Quickstart](https://getstream.io/agents/docs/quickstart/?server=go-golang): build an agent and
+  connect an app to it
+- [Documentation](https://getstream.io/agents/docs/?server=go-golang): agents, sessions, tools,
+  connectors and auth
+- [Tool calling and dispatch](https://getstream.io/agents/docs/tool-calling-and-dispatch/?server=go-golang)
+- [Examples](examples): `quickstart`, `text`, `voice`, `dispatch`, `caregiving`
+- [API reference](https://pkg.go.dev/github.com/GetStream/stream-agents-go) on pkg.go.dev
+- [getstream.io/SKILL.md](https://getstream.io/SKILL.md): skills for Claude Code, Cursor or Codex
+  to build with Stream
+- [MCP server](https://getstream.io/cli/docs/mcp/): gives your coding agent access to your Stream
+  apps
+
 ## Installation
 
 ```bash
@@ -159,20 +173,6 @@ fmt.Println(token)
 
 A client SDK uses this token to act for one user. A backend signs the token with the app's secret,
 so only a backend can make it.
-
-## Quick Links
-
-- [Quickstart](https://getstream.io/agents/docs/quickstart/?server=go-golang): build an agent and
-  connect an app to it
-- [Documentation](https://getstream.io/agents/docs/?server=go-golang): agents, sessions, tools,
-  connectors and auth
-- [Tool calling and dispatch](https://getstream.io/agents/docs/tool-calling-and-dispatch/?server=go-golang)
-- [Examples](examples): `quickstart`, `text`, `voice`, `dispatch`, `caregiving`
-- [API reference](https://pkg.go.dev/github.com/GetStream/stream-agents-go) on pkg.go.dev
-- [getstream.io/SKILL.md](https://getstream.io/SKILL.md): skills for Claude Code, Cursor or Codex
-  to build with Stream
-- [MCP server](https://getstream.io/cli/docs/mcp/): gives your coding agent access to your Stream
-  apps
 
 ## What else is in the box
 
