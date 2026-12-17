@@ -419,7 +419,7 @@ func TestAToolGroupThatSaysTooLittleOrTooMuchIsRefused(t *testing.T) {
 		"tools:\n  - tools: [lookup_booking]\n":                              "needs a name",
 		"tools:\n  - name: booking\n":                                        "names no tools",
 		"tools:\n  - name: booking\n    loading: lazy\n    tools: [a]\n":     `not "lazy"`,
-		"tools:\n  - name: booking\n    progressive: true\n    tools: [a]\n": `"progressive" is not something a tool group says`,
+		"tools:\n  - name: booking\n    progressive: true\n    tools: [a]\n": "unknown tool group setting: progressive",
 		"tools:\n  - lookup_booking\n":                                       "a tool group is a mapping",
 		"connectors:\n  - name: linear\n    loading: eager\n":                `connector "linear": loading`,
 	} {
@@ -434,11 +434,88 @@ func TestAToolGroupThatSaysTooLittleOrTooMuchIsRefused(t *testing.T) {
 	}
 }
 
+// TestToolGroupsAreRefusedTheSameAsInEverySDK contains the rows that every SDK refuses, with the
+// same reason in every SDK. The table has no row for definitions, because this SDK reads
+// definitions.
+func TestToolGroupsAreRefusedTheSameAsInEverySDK(t *testing.T) {
+	for _, row := range []struct{ declared, reason string }{
+		{"tools:\n  progressive: true\n", "tools is a list of groups, each with a name and its tools, such as - {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now loading: summary, and output_retention moves onto each group"},
+		{"tools: {}\n", "tools is a list of groups, each with a name and its tools, such as - {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now loading: summary, and output_retention moves onto each group"},
+		{"tools: lookup_order\n", "tools must be a list of groups"},
+		{"tools:\n  - lookup_order\n", "a tool group is a mapping with a name and its tools"},
+		{"tools:\n  - ~\n", "a tool group is a mapping with a name and its tools"},
+		{"tools:\n  - name: orders\n    tools: [a]\n    foo: 1\n", "unknown tool group setting: foo"},
+		{"tools:\n  - tools: [a]\n", "a tool group needs a name"},
+		{"tools:\n  - name: Orders\n    tools: [a]\n", "tool group \"Orders\": name is a lowercase letter, then up to 62 lowercase letters, digits, - or _"},
+		{"tools:\n  - name: 7\n    tools: [a]\n", "tool group \"7\": name is a lowercase letter, then up to 62 lowercase letters, digits, - or _"},
+		{"tools:\n  - name: {a: b}\n    tools: [a]\n", "a tool group name is a lowercase letter, then up to 62 lowercase letters, digits, - or _"},
+		{"tools:\n  - name: orders\n", "tool group \"orders\" names no tools"},
+		{"tools:\n  - name: orders\n    tools: []\n", "tool group \"orders\" names no tools"},
+		{"tools:\n  - name: orders\n    tools: a\n", "tool group \"orders\" names no tools"},
+		{"tools:\n  - name: orders\n    tools: [{a: b}]\n", "tool group \"orders\" should name its tools as text"},
+		{"tools:\n  - name: orders\n    tools: [1]\n", "tool group \"orders\" should name its tools as text"},
+		{"tools:\n  - name: orders\n    tools: [~]\n", "tool group \"orders\" should name its tools as text"},
+		{"tools:\n  - name: orders\n    loading: eager\n    tools: [a]\n", "tool group \"orders\": loading is full, summary, deferred, not \"eager\""},
+		{"tools:\n  - name: orders\n    output_retention: 30\n    tools: [a]\n", "tool group \"orders\": output_retention is none, a number of hours such as 12h, or a number of days such as 30d, not \"30\""},
+		{"tools:\n  - name: orders\n    output_retention: 30m\n    tools: [a]\n", "tool group \"orders\": output_retention is none, a number of hours such as 12h, or a number of days such as 30d, not \"30m\""},
+		{"tools:\n  - name: orders\n    output_retention: 0h\n    tools: [a]\n", "tool group \"orders\": output_retention is none, a number of hours such as 12h, or a number of days such as 30d, not \"0h\""},
+		{"tools:\n  - name: orders\n    output_retention: [a]\n    tools: [a]\n", "tool group \"orders\": output_retention is none, a number of hours such as 12h, or a number of days such as 30d"},
+	} {
+		root := filepath.Join(t.TempDir(), "jean")
+		write(t, root, "agent.yaml", "name: jean\n"+row.declared)
+
+		_, err := Load(root)
+
+		if err == nil || !strings.HasSuffix(err.Error(), ": "+row.reason) {
+			t.Errorf("%q: the error is %v. Expected an error that ends with %s", row.declared, err, row.reason)
+		}
+	}
+}
+
+// TestToolGroupsTheRouterChecksLoad loads tool groups that only the router refuses, for example
+// an output_retention that is longer than the router permits. A null loading or output_retention
+// is not set on the group.
+func TestToolGroupsTheRouterChecksLoad(t *testing.T) {
+	for declared, want := range map[string]ToolGroupSettings{
+		"loading: ~\n    output_retention: ~\n": {Name: "orders", Tools: []string{"a"}},
+		"output_retention: none\n":              {Name: "orders", Tools: []string{"a"}, OutputRetention: "none"},
+		"output_retention: 3651d\n":             {Name: "orders", Tools: []string{"a"}, OutputRetention: "3651d"},
+	} {
+		root := filepath.Join(t.TempDir(), "jean")
+		write(t, root, "agent.yaml", "name: jean\ntools:\n  - name: orders\n    "+declared+"    tools: [a]\n")
+
+		folder, err := Load(root)
+
+		if err != nil || folder.Settings.Tools == nil || !reflect.DeepEqual([]ToolGroupSettings(*folder.Settings.Tools), []ToolGroupSettings{want}) {
+			t.Errorf("%q: %v", declared, err)
+		}
+	}
+}
+
+func TestToolGroupsThatUseAnAliasLoad(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "jean")
+	write(t, root, "agent.yaml", "name: jean\ntools:\n"+
+		"  - name: &n orders\n    loading: &l summary\n    output_retention: &r 30d\n    tools: &t [&x billing]\n"+
+		"  - name: *x\n    loading: *l\n    output_retention: *r\n    tools: [*n]\n"+
+		"  - &g {name: refunds, tools: *t}\n  - *g\n")
+
+	folder, err := Load(root)
+
+	want := []ToolGroupSettings{
+		{Name: "orders", Tools: []string{"billing"}, Loading: "summary", OutputRetention: "30d"},
+		{Name: "billing", Tools: []string{"orders"}, Loading: "summary", OutputRetention: "30d"},
+		{Name: "refunds", Tools: []string{"billing"}},
+		{Name: "refunds", Tools: []string{"billing"}},
+	}
+	if err != nil || folder.Settings.Tools == nil || !reflect.DeepEqual([]ToolGroupSettings(*folder.Settings.Tools), want) {
+		t.Fatalf("%v", err)
+	}
+}
+
 func TestAnUnknownKeyIsRefusedWithTheLineAndTheKeysTheEntryTakes(t *testing.T) {
 	definition := "tools:\n  - name: device\n    tools: [get_location]\n    definitions:\n"
 	for declared, says := range map[string]string{
-		"tools:\n  - name: booking\n    progressive: true\n    tools: [a]\n": `line 3: "progressive" is not something a tool group says; ` +
-			"name, loading, tools, output_retention, definitions are",
+		"tools:\n  - name: booking\n    progressive: true\n    tools: [a]\n": "line 3: unknown tool group setting: progressive",
 		"connectors:\n  - name: github\n    plugin: github\n": `line 3: "plugin" is not something a connector says; ` +
 			"name, connector, tools, connection, required, sandbox, require_approval, loading, output_retention, templates are",
 		definition + "      - {name: get_location, summary: Where.}\n": `line 5: "summary" is not something a tool definition says; ` +

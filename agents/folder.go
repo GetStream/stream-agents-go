@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -288,6 +289,19 @@ var (
 // toolLoadings are what a group's or a connector's loading may say.
 var toolLoadings = []string{"full", "summary", "deferred"}
 
+// These patterns are the same as the router patterns for the name and the output_retention of a
+// tool group. Each form text tells the correct form for one pattern. The router checks the range
+// of output_retention and the names that two groups use.
+var (
+	toolGroupName       = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
+	toolOutputRetention = regexp.MustCompile(`^(none|[1-9][0-9]*[hd])$`)
+)
+
+const (
+	toolGroupNameForm       = "name is a lowercase letter, then up to 62 lowercase letters, digits, - or _"
+	toolOutputRetentionForm = "output_retention is none, a number of hours such as 12h, or a number of days such as 30d"
+)
+
 // toolGroupList is the tools list. The mapping tools was before groups is refused with where
 // each of its settings went.
 type toolGroupList []ToolGroupSettings
@@ -296,18 +310,64 @@ func (t *toolGroupList) UnmarshalYAML(node *yaml.Node) error {
 	if node.Kind == yaml.MappingNode {
 		return fmt.Errorf("line %d: tools is a list of groups, each with a name and its tools, such as "+
 			"- {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now "+
-			"loading: summary, and output_retention moves onto each group and connector", node.Line)
+			"loading: summary, and output_retention moves onto each group", node.Line)
 	}
 	if node.Kind != yaml.SequenceNode {
 		return fmt.Errorf("line %d: tools must be a list of groups", node.Line)
 	}
 	groups := make(toolGroupList, 0, len(node.Content))
 	for _, item := range node.Content {
+		item = resolved(item)
 		if item.Kind != yaml.MappingNode {
 			return fmt.Errorf("line %d: a tool group is a mapping with a name and its tools", item.Line)
 		}
-		if err := knownKeys(item, toolGroupKeys, "a tool group"); err != nil {
-			return err
+		var unknown []*yaml.Node
+		for index := 0; index < len(item.Content); index += 2 {
+			if key := item.Content[index]; !slices.Contains(toolGroupKeys, key.Value) {
+				unknown = append(unknown, key)
+			}
+		}
+		if len(unknown) > 0 {
+			first := slices.MinFunc(unknown, func(a, b *yaml.Node) int { return strings.Compare(a.Value, b.Value) })
+			return fmt.Errorf("line %d: unknown tool group setting: %s", first.Line, first.Value)
+		}
+		name := resolved(keyValue(item, "name"))
+		switch {
+		case emptyNode(name):
+			return fmt.Errorf("line %d: a tool group needs a name", item.Line)
+		case name.Kind != yaml.ScalarNode:
+			return fmt.Errorf("line %d: a tool group %s", name.Line, toolGroupNameForm)
+		case name.ShortTag() != "!!str" || !toolGroupName.MatchString(name.Value):
+			return fmt.Errorf("line %d: tool group %q: %s", name.Line, name.Value, toolGroupNameForm)
+		}
+		tools := resolved(keyValue(item, "tools"))
+		if tools == nil || tools.Kind != yaml.SequenceNode || len(tools.Content) == 0 {
+			return fmt.Errorf("line %d: tool group %q names no tools", item.Line, name.Value)
+		}
+		for _, tool := range tools.Content {
+			tool = resolved(tool)
+			if tool.Kind != yaml.ScalarNode || tool.ShortTag() != "!!str" {
+				return fmt.Errorf("line %d: tool group %q should name its tools as text", tool.Line, name.Value)
+			}
+		}
+		if loading := resolved(keyValue(item, "loading")); !emptyNode(loading) {
+			switch {
+			case loading.Kind != yaml.ScalarNode:
+				return fmt.Errorf("line %d: tool group %q: loading is %s", loading.Line, name.Value,
+					strings.Join(toolLoadings, ", "))
+			case !slices.Contains(toolLoadings, loading.Value):
+				return fmt.Errorf("line %d: tool group %q: loading is %s, not %q", loading.Line, name.Value,
+					strings.Join(toolLoadings, ", "), loading.Value)
+			}
+		}
+		if retention := resolved(keyValue(item, "output_retention")); !emptyNode(retention) {
+			switch {
+			case retention.Kind != yaml.ScalarNode:
+				return fmt.Errorf("line %d: tool group %q: %s", retention.Line, name.Value, toolOutputRetentionForm)
+			case retention.ShortTag() != "!!str" || !toolOutputRetention.MatchString(retention.Value):
+				return fmt.Errorf("line %d: tool group %q: %s, not %q", retention.Line, name.Value,
+					toolOutputRetentionForm, retention.Value)
+			}
 		}
 		if definitions := keyValue(item, "definitions"); definitions != nil {
 			if err := checkToolDefinitions(definitions); err != nil {
@@ -317,15 +377,6 @@ func (t *toolGroupList) UnmarshalYAML(node *yaml.Node) error {
 		var group ToolGroupSettings
 		if err := item.Decode(&group); err != nil {
 			return err
-		}
-		switch {
-		case group.Name == "":
-			return fmt.Errorf("line %d: a tool group needs a name", item.Line)
-		case len(group.Tools) == 0:
-			return fmt.Errorf("line %d: tool group %q names no tools", item.Line, group.Name)
-		case group.Loading != "" && !slices.Contains(toolLoadings, group.Loading):
-			return fmt.Errorf("line %d: tool group %q: loading is %s, not %q", keyLine(item, "loading"), group.Name,
-				strings.Join(toolLoadings, ", "), group.Loading)
 		}
 		groups = append(groups, group)
 	}
@@ -482,6 +533,19 @@ func knownKeys(node *yaml.Node, keys []string, what string) error {
 		}
 	}
 	return nil
+}
+
+// emptyNode is a key left out, a null, or an empty string.
+func emptyNode(node *yaml.Node) bool {
+	return node == nil || node.Kind == yaml.ScalarNode && (node.ShortTag() == "!!null" || node.Value == "")
+}
+
+// resolved is the node an alias names, or the node itself.
+func resolved(node *yaml.Node) *yaml.Node {
+	if node != nil && node.Kind == yaml.AliasNode {
+		return node.Alias
+	}
+	return node
 }
 
 // keyValue is the value of the mapping's key, or nil when the mapping does not have it.
