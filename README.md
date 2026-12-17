@@ -193,32 +193,29 @@ fmt.Println(token)
 
 ## What else is in the box
 
-- **Dispatch workers.** `agents.NewDispatch` runs a worker that answers chats and phone calls that
-  users start. The worker connects out to Stream, so it needs no public endpoint. See
-  [Tool calling and dispatch](https://getstream.io/agents/docs/tool-calling-and-dispatch/?server=go-golang).
-- **Phone numbers.** Buy a number with `PurchaseAnyNumber`, answer calls with `WaitForCall`, and
-  make calls with `StartCall`. See
-  [Telephony](https://getstream.io/agents/docs/telephony/?server=go-golang).
-- **Conversation history and forks.** List and search past conversations with
-  `api.Agent(name).Sessions.Query` and `.Search`. Continue a conversation with `Resume`, or start
-  a new conversation from it with `Fork`. See
-  [Session history and forking](https://getstream.io/agents/docs/session-history-and-forking/?server=go-golang).
-- **An agent as a directory.** Keep `agent.yaml`, instructions, skills, knowledge and simulations
-  in one directory, and upload them with `Sync`. See
+- **Agents as code.** Keep the agent's config, instructions, skills, knowledge and simulations in
+  a directory next to your code. Review changes in pull requests, and ship them with `Sync`. See
   [Creating an agent](https://getstream.io/agents/docs/creating-an-agent/?server=go-golang).
-- **Speech and search without an agent.** Call speech to text, text to speech and search directly,
-  with `stream.NewClient` and `Router`. See
+- **Dispatch workers.** Answer the chats and phone calls that users start, from a worker on your
+  own servers. The worker connects out to Stream, so you open no ports. See
+  [Tool calling and dispatch](https://getstream.io/agents/docs/tool-calling-and-dispatch/?server=go-golang).
+- **Conversation history.** Users come back to their conversations: list, search and resume
+  them. Fork a conversation to try it again with a different model or agent. See
+  [Session history and forking](https://getstream.io/agents/docs/session-history-and-forking/?server=go-golang).
+- **Telephony.** Buy a phone number from code, and let the agent answer and make calls. See
+  [Telephony](https://getstream.io/agents/docs/telephony/?server=go-golang).
+- **Model routing.** One API for LLMs, speech to text, text to speech, speech to speech, image
+  generation and search. A route tries its preferred model first and fails over to the next one
+  when it is down. Change the model in the config, not in the code. See
   [Routers](https://getstream.io/agents/docs/router-intro/?server=go-golang).
-- **Spend limits and usage.** Set spend limits with `api.SpendLimits()`. Get the cost of each
-  request with `client.WithUsage`, and a warning when credit is low with
-  `client.WithBalanceWarning`. See
-  [Spend limits](https://getstream.io/agents/docs/spend-limits/?server=go-golang).
-- **A user's own accounts.** Connect a user's own account, such as their Linear, with
-  `api.Connections()`. The agent's tools then act as that user. See
+- **Spend limits and usage.** Cap what the organization, an app, an API key, a user or a team can
+  spend in a day, a week or a month. Get the cost of every request, and a warning before credit
+  runs out. See [Spend limits](https://getstream.io/agents/docs/spend-limits/?server=go-golang).
+- **Per-user connections.** Let each user connect their own Linear or Google account from your
+  app: your backend starts the OAuth sign-in, and the agent then acts as that user. Connect the
+  company's account once for all users, or store a token or an API key for a connector without
+  OAuth. See
   [User connection](https://getstream.io/agents/docs/connectors/user-connection/?server=go-golang).
-- **Router errors.** The router returns errors as `*stream.RouterError`, with `Status`, `Code` and
-  `RequestID`. Include the `RequestID` when you contact support. See
-  [API errors](https://getstream.io/agents/docs/api/errors/?server=go-golang).
 
 ## Development
 
