@@ -24,7 +24,7 @@ text and voice agents.
   connectors and auth
 - [Tool calling and dispatch](https://getstream.io/agents/docs/tool-calling-and-dispatch/?server=go-golang)
 - [Examples](#more-examples)
-- [API reference](https://pkg.go.dev/github.com/GetStream/stream-agents-go) on pkg.go.dev
+- [Go SDK guide](https://getstream.io/agents/docs/go/?server=go-golang)
 - [getstream.io/SKILL.md](https://getstream.io/SKILL.md): skills that teach Claude Code, Cursor
   or Codex to build with Stream
 - [MCP server](https://getstream.io/cli/docs/mcp/): gives your coding agent access to your Stream
