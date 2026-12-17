@@ -36,9 +36,10 @@ text and voice agents.
 go get github.com/GetStream/stream-agents-go@latest
 ```
 
-If you used an earlier module path (`github.com/GetStream/Vision-Agents/sdks/go`,
-`github.com/GetStream/Agents/sdks/go` or `github.com/GetStream/agents-go`), change your imports to
-`github.com/GetStream/stream-agents-go`.
+> [!NOTE]
+> If you used an earlier module path (`github.com/GetStream/Vision-Agents/sdks/go`,
+> `github.com/GetStream/Agents/sdks/go` or `github.com/GetStream/agents-go`), change your imports
+> to `github.com/GetStream/stream-agents-go`.
 
 ## Requirements
 
