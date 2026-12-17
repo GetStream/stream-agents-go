@@ -289,8 +289,9 @@ var (
 // toolLoadings are what a group's or a connector's loading may say.
 var toolLoadings = []string{"full", "summary", "deferred"}
 
-// The router's patterns for a tool group's name and output_retention, and the form each names.
-// The range of output_retention, and names used twice, are the router's to refuse.
+// These patterns are the same as the router patterns for the name and the output_retention of a
+// tool group. Each form text tells the correct form for one pattern. The router checks the range
+// of output_retention and the names that two groups use.
 var (
 	toolGroupName       = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
 	toolOutputRetention = regexp.MustCompile(`^(none|[1-9][0-9]*[hd])$`)

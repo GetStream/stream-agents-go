@@ -434,8 +434,9 @@ func TestAToolGroupThatSaysTooLittleOrTooMuchIsRefused(t *testing.T) {
 	}
 }
 
-// TestToolGroupsAreRefusedTheSameAsInEverySDK holds the rows every SDK refuses, each with the
-// same reason. The row for definitions is not here: this SDK reads definitions.
+// TestToolGroupsAreRefusedTheSameAsInEverySDK contains the rows that every SDK refuses, with the
+// same reason in every SDK. The table has no row for definitions, because this SDK reads
+// definitions.
 func TestToolGroupsAreRefusedTheSameAsInEverySDK(t *testing.T) {
 	for _, row := range []struct{ declared, reason string }{
 		{"tools:\n  progressive: true\n", "tools is a list of groups, each with a name and its tools, such as - {name: booking, loading: full, tools: [lookup_booking]}; progressive: true is now loading: summary, and output_retention moves onto each group and connector"},
@@ -466,13 +467,14 @@ func TestToolGroupsAreRefusedTheSameAsInEverySDK(t *testing.T) {
 		_, err := Load(root)
 
 		if err == nil || !strings.HasSuffix(err.Error(), ": "+row.reason) {
-			t.Errorf("%q: %v, not ...%s", row.declared, err, row.reason)
+			t.Errorf("%q: the error is %v. Expected an error that ends with %s", row.declared, err, row.reason)
 		}
 	}
 }
 
-// TestToolGroupsTheRouterChecksLoad loads what only the router refuses, such as a retention
-// longer than it keeps, and leaves a null loading or retention out.
+// TestToolGroupsTheRouterChecksLoad loads tool groups that only the router refuses, for example
+// an output_retention that is longer than the router permits. A null loading or output_retention
+// is not set on the group.
 func TestToolGroupsTheRouterChecksLoad(t *testing.T) {
 	for declared, want := range map[string]ToolGroupSettings{
 		"loading: ~\n    output_retention: ~\n": {Name: "orders", Tools: []string{"a"}},
