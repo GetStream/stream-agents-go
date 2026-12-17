@@ -85,8 +85,9 @@ if err != nil {
 defer session.Close(ctx)
 ```
 
-`agents.New` loads the agent from `agents/<name>`. `Sync` uploads that directory to Stream, and
-new sessions use it.
+`agents.New` loads the agent from `agents/<name>` in the current directory, so run the program
+from the directory that contains `agents`. `Sync` uploads that directory to Stream, and new
+sessions use it.
 
 ### 3. Send a message
 
