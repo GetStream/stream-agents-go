@@ -317,6 +317,7 @@ func (t *toolGroupList) UnmarshalYAML(node *yaml.Node) error {
 	}
 	groups := make(toolGroupList, 0, len(node.Content))
 	for _, item := range node.Content {
+		item = resolved(item)
 		if item.Kind != yaml.MappingNode {
 			return fmt.Errorf("line %d: a tool group is a mapping with a name and its tools", item.Line)
 		}

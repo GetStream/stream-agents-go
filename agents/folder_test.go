@@ -497,13 +497,14 @@ func TestToolGroupsThatUseAnAliasLoad(t *testing.T) {
 	write(t, root, "agent.yaml", "name: jean\ntools:\n"+
 		"  - name: &n orders\n    loading: &l summary\n    output_retention: &r 30d\n    tools: &t [&x billing]\n"+
 		"  - name: *x\n    loading: *l\n    output_retention: *r\n    tools: [*n]\n"+
-		"  - name: refunds\n    tools: *t\n")
+		"  - &g {name: refunds, tools: *t}\n  - *g\n")
 
 	folder, err := Load(root)
 
 	want := []ToolGroupSettings{
 		{Name: "orders", Tools: []string{"billing"}, Loading: "summary", OutputRetention: "30d"},
 		{Name: "billing", Tools: []string{"orders"}, Loading: "summary", OutputRetention: "30d"},
+		{Name: "refunds", Tools: []string{"billing"}},
 		{Name: "refunds", Tools: []string{"billing"}},
 	}
 	if err != nil || folder.Settings.Tools == nil || !reflect.DeepEqual([]ToolGroupSettings(*folder.Settings.Tools), want) {
