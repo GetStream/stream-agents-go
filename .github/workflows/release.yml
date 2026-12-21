@@ -60,7 +60,7 @@ jobs:
     needs: check
     runs-on: { group: github-public-amd64 }
     env:
-      GOFLAGS: -mod=mod
+      GOFLAGS: ''
       GOPROXY: https://proxy.golang.org
       GOSUMDB: sum.golang.org
       GOPRIVATE: ''
@@ -83,9 +83,9 @@ jobs:
           mkdir -p "$consumer"
           cd "$consumer"
           go mod init example.com/consumer
-          cp "$GITHUB_WORKSPACE/source/examples/quickstart/main.go" .
           # The proxy fetches a new tag on the first request and can take a moment to answer
-          # for it, so retry briefly until it serves the tag.
+          # for it, so retry briefly until it serves the tag. Run go get before copying main.go
+          # and build under default -mod=readonly to verify go.sum is complete out of the box.
           for attempt in $(seq 1 20); do
             if go get "github.com/GetStream/stream-agents-go@$TAG"; then
               break
@@ -96,5 +96,6 @@ jobs:
             fi
             sleep 15
           done
+          cp "$GITHUB_WORKSPACE/source/examples/quickstart/main.go" .
           go build ./...
           go list -m github.com/GetStream/stream-agents-go

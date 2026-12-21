@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://github.com/GetStream/stream-agents-go/actions/workflows/ci.yml"><img src="https://github.com/GetStream/stream-agents-go/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://pkg.go.dev/github.com/GetStream/stream-agents-go"><img src="https://pkg.go.dev/badge/github.com/GetStream/stream-agents-go.svg" alt="Go Reference" /></a>
-  <a href="https://go.dev"><img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8" alt="Go 1.24+" /></a>
+  <a href="https://go.dev"><img src="https://img.shields.io/badge/Go-1.25%2B-00ADD8" alt="Go 1.25+" /></a>
 </p>
 
 The Go SDK for [Stream Agents](https://github.com/GetStream/Agents), an open source framework for
@@ -36,6 +36,8 @@ text and voice agents.
 go get github.com/GetStream/stream-agents-go@latest
 ```
 
+After adding imports to your project, run `go mod tidy` if you are on `v0.12.0` or earlier so `go.sum` includes all subpackage dependencies.
+
 > [!NOTE]
 > If you used an earlier module path (`github.com/GetStream/Vision-Agents/sdks/go`,
 > `github.com/GetStream/Agents/sdks/go` or `github.com/GetStream/agents-go`), change your imports
@@ -43,7 +45,7 @@ go get github.com/GetStream/stream-agents-go@latest
 
 ## Requirements
 
-- Go 1.24 or later
+- Go 1.25 or later
 - The API key and secret of a Stream app
 
 ## Quickstart
