@@ -1,6 +1,6 @@
 //go:build e2e
 
-// Package agentscorego's end-to-end suite drives a running acceleration router through the
+// Package streamagents's end-to-end suite drives a running acceleration router through the
 // SDK, rather than through a stand-in for one.
 //
 // It is behind a tag because it needs a router, which needs credentials and a database. Point
@@ -25,7 +25,7 @@
 // to delegate to a second model, or to hold knowledge, which a required run against a
 // router that cannot would fail. The models are real, so a run costs money. The configs,
 // skills and knowledge a test stores are deleted when it ends.
-package agentscorego
+package streamagents
 
 import (
 	"context"
