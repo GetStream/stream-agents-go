@@ -116,7 +116,7 @@ func (s *APIKeyInErrorsSuite) TestARequestWithoutAnAPIKeyQuotesItsURLAsItWas() {
 
 // dial opens a dispatch socket of backend and returns why it failed.
 func (s *APIKeyInErrorsSuite) dial(backend Backend) error {
-	socket := NewSocket(backend.SocketURL(DispatchPath+"?capacity=3"), nil, nil, discarded())
+	socket := NewSocket(backend.SocketURL(DispatchPath+"?capacity=3&active=0"), nil, nil, discarded())
 	err := socket.Open(s.T().Context())
 	s.Require().Error(err)
 	return err
@@ -125,14 +125,14 @@ func (s *APIKeyInErrorsSuite) dial(backend Backend) error {
 func (s *APIKeyInErrorsSuite) TestASocketThatCannotConnectDoesNotQuoteTheAPIKey() {
 	err := s.dial(s.backend(nil))
 
-	s.Equal("stream: dialling ws://"+s.closed+DispatchPath+"?capacity=3: "+errors.Unwrap(err).Error(), err.Error())
+	s.Equal("stream: dialling ws://"+s.closed+DispatchPath+"?active=0&capacity=3: "+errors.Unwrap(err).Error(), err.Error())
 	s.NotContains(err.Error(), s.key)
 }
 
 func (s *APIKeyInErrorsSuite) TestASocketWithoutAnAPIKeyQuotesItsURLAsItWas() {
 	err := s.dial(Backend{URL: "http://" + s.closed, CustomerID: "acme"})
 
-	s.Equal("stream: dialling ws://"+s.closed+DispatchPath+"?capacity=3: "+errors.Unwrap(err).Error(), err.Error())
+	s.Equal("stream: dialling ws://"+s.closed+DispatchPath+"?capacity=3&active=0: "+errors.Unwrap(err).Error(), err.Error())
 }
 
 func (s *APIKeyInErrorsSuite) TestASocketTheRouterRefusesDoesNotQuoteTheAPIKey() {
@@ -176,4 +176,8 @@ func (s *APIKeyInErrorsSuite) TestAWorkerThatCannotReconnectLogsTheRouterWithout
 
 func (s *APIKeyInErrorsSuite) TestAURLThatDoesNotParseKeepsNothingAfterItsQuestionMark() {
 	s.Equal("ws://host\x7f/x", withoutAPIKey("ws://host\x7f/x?api_key="+s.key))
+}
+
+func (s *APIKeyInErrorsSuite) TestAURLWithoutAnAPIKeyIsQuotedExactlyAsItWas() {
+	s.Equal("ws://host/a b?x=1", withoutAPIKey("ws://host/a b?x=1"))
 }
