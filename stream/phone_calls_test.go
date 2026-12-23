@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -89,12 +90,45 @@ func TestPressDigitsSaysWhyTheRouterRefusedWithoutTheDigits(t *testing.T) {
 	require.NotContains(t, err.Error(), "4321", "keys pressed can be a PIN")
 }
 
-func TestPressDigitsRefusesACallWithNoVendorBeforeAnyRequest(t *testing.T) {
+func TestPressDigitsWithNoVendorLetsTheRouterFindTheCall(t *testing.T) {
 	phone, seen := recording(t, http.StatusNoContent, "")
 
-	require.Error(t, phone.PressDigits(t.Context(), "", "CA1", "1"))
+	require.NoError(t, phone.PressDigits(t.Context(), "", "CA1", "1"))
+	require.Equal(t, map[string]any{"digits": "1", "vendor": ""}, seen()[0].body)
+}
+
+func TestPressDigitsSendsTheVendorItWasGiven(t *testing.T) {
+	phone, seen := recording(t, http.StatusNoContent, "")
+
+	require.NoError(t, phone.PressDigits(t.Context(), "plivo", "CA9", "2"))
+	require.Equal(t, map[string]any{"digits": "2", "vendor": "plivo"}, seen()[0].body)
+}
+
+func TestPressDigitsRefusesNoKeysOrAPathlessCallIDBeforeAnyRequest(t *testing.T) {
+	phone, seen := recording(t, http.StatusNoContent, "")
+
 	require.Error(t, phone.PressDigits(t.Context(), "telnyx", "CA1", ""))
+	for _, id := range []string{"", ".", ".."} {
+		require.Error(t, phone.PressDigits(t.Context(), "telnyx", id, "1"), "%q", id)
+	}
 	require.Empty(t, seen())
+}
+
+func TestPressDigitsKeepsTheKeysOutOfAConnectionError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hijacker, ok := w.(http.Hijacker)
+		require.True(t, ok)
+		conn, _, err := hijacker.Hijack()
+		require.NoError(t, err)
+		_ = conn.Close()
+	}))
+	t.Cleanup(server.Close)
+	phone, err := NewPhone(Backend{URL: server.URL, CustomerID: "acme"})
+	require.NoError(t, err)
+
+	err = phone.PressDigits(t.Context(), "telnyx", "CA1", "4321")
+	require.Error(t, err)
+	require.NotContains(t, err.Error(), "4321", "keys pressed can be a PIN")
 }
 
 func TestTransferRoutesTheNewLegIntoTheSession(t *testing.T) {
@@ -117,6 +151,25 @@ func TestTransferRefusesWithoutASessionBeforeAnyRequest(t *testing.T) {
 	require.Empty(t, seen())
 }
 
+func TestTransferRefusesWithoutFromOrToBeforeAnyRequest(t *testing.T) {
+	phone, seen := recording(t, http.StatusAccepted, `{}`)
+
+	_, err := phone.Transfer(t.Context(), Transfer{To: "+15125550199", SessionID: "s1"})
+	require.Error(t, err)
+	_, err = phone.Transfer(t.Context(), Transfer{From: "+15125550100", SessionID: "s1"})
+	require.Error(t, err)
+	require.Empty(t, seen())
+}
+
+func TestTransferSaysWhyTheRouterRefused(t *testing.T) {
+	phone, _ := recording(t, http.StatusNotFound, `{"error": {"message": "no session s1", "type": "not_found", "code": "not_found"}}`)
+
+	_, err := phone.Transfer(t.Context(), Transfer{From: "+15125550100", To: "+15125550199", SessionID: "s1"})
+	var refused *RouterError
+	require.True(t, errors.As(err, &refused))
+	require.Equal(t, "not_found", refused.Code)
+}
+
 func TestReleaseGivesTheNumberBack(t *testing.T) {
 	phone, seen := recording(t, http.StatusNoContent, "")
 
@@ -125,6 +178,34 @@ func TestReleaseGivesTheNumberBack(t *testing.T) {
 	got := seen()[0]
 	require.Equal(t, http.MethodDelete, got.method)
 	require.Equal(t, "/v1/phone/numbers/+15125551234", got.path)
+}
+
+func TestReleaseSaysWhyTheRouterRefused(t *testing.T) {
+	phone, seen := recording(t, http.StatusConflict, `{"error": {"message": "the number is attached", "type": "conflict", "code": "conflict"}}`)
+
+	err := phone.Release(t.Context(), "+15125559876")
+	var refused *RouterError
+	require.True(t, errors.As(err, &refused))
+	require.Equal(t, "conflict", refused.Code)
+	require.Equal(t, "/v1/phone/numbers/+15125559876", seen()[0].path)
+}
+
+func TestReleaseRefusesAPathlessNumberBeforeAnyRequest(t *testing.T) {
+	phone, seen := recording(t, http.StatusNoContent, "")
+
+	for _, number := range []string{"", ".", ".."} {
+		require.Error(t, phone.Release(t.Context(), number), "%q", number)
+	}
+	require.Empty(t, seen())
+}
+
+func TestPlaceRoundsARingTimeUpToWholeSeconds(t *testing.T) {
+	phone, seen := recording(t, http.StatusAccepted, `{"status": "queued", "vendor_call_id": "CA1"}`)
+
+	_, err := phone.Place(t.Context(), OutboundCall{From: "+15125550100", To: "+15125550123", RingTimeout: 500 * time.Millisecond})
+	require.NoError(t, err)
+
+	require.Equal(t, float64(1), seen()[0].body["ring_timeout_seconds"])
 }
 
 func TestLeaveMessageTakesOneToAThousandCharacters(t *testing.T) {

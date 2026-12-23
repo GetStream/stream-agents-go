@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"github.com/GetStream/stream-agents-go/acceleration"
 	"github.com/GetStream/stream-agents-go/internal/redact"
@@ -132,10 +133,6 @@ func (a *Agent) Answer(ctx context.Context, call InboundCall) (*Session, error) 
 	})
 }
 
-// maxVoicemailRing is the longest a call with a voicemail action may ring: a longer ring is
-// past the time the router gives a phone session to start.
-const maxVoicemailRing = 60 * time.Second
-
 // CallOption sets how StartCall places a call.
 type CallOption func(*callOptions)
 
@@ -148,14 +145,15 @@ type callOptions struct {
 
 // WithVoicemail sets what the agent does when an answering machine answers:
 // stream.HangUp() or stream.LeaveMessage(...). The vendor then reports a machine, or the
-// router detects one from the first words when the vendor cannot.
+// router decides from the first words when the vendor cannot. LeaveMessage does not work
+// with a speech-to-speech agent.
 func WithVoicemail(voicemail acceleration.SessionVoicemail) CallOption {
 	return func(o *callOptions) { o.voicemail = &voicemail }
 }
 
-// WithRingTimeout sets how long the phone rings before the call stops. Without it the
-// vendor's default applies, which is long enough to reach voicemail. With a voicemail action
-// it must be 60 seconds or less.
+// WithRingTimeout sets how long the phone rings before the call stops, in whole seconds,
+// rounded up. Without it, the vendor's default is used, and that is long enough to reach
+// voicemail. The router decides which ring times it takes.
 func WithRingTimeout(timeout time.Duration) CallOption {
 	return func(o *callOptions) { o.ringTimeout = timeout }
 }
@@ -189,39 +187,48 @@ type OutboundCall struct {
 	Session *Session
 
 	phone *stream.Phone
+	tags  map[string]string
 }
 
 // PressDigits presses keys on the call, e.g. to get through a phone menu: 0-9, A-D, * and #,
-// with w a short pause and W a long one.
+// with w a short pause and W a long one. Server side only.
 func (c *OutboundCall) PressDigits(ctx context.Context, digits string) error {
 	return c.phone.PressDigits(ctx, c.Vendor, c.VendorCallID, digits)
 }
 
-// Transfer rings to from one of the customer's numbers and routes the answered leg into this
-// call. The person on the call stays on it, and if to does not answer, the call goes on.
+// Transfer calls the person at to from your phone number from, and puts that person into
+// this call when they answer. The person already on the call stays on it. If to does not
+// answer, the call goes on. The second call carries the agent's CostTracking labels.
+// Server side only.
+//
+// A *stream.RouterError with Code call_not_confirmed means that the call can still ring, so
+// do not transfer again at once.
 func (c *OutboundCall) Transfer(ctx context.Context, from, to string) (acceleration.PlacedCall, error) {
-	return c.phone.Transfer(ctx, stream.Transfer{From: from, To: to, SessionID: c.SessionID})
+	return c.phone.Transfer(ctx, stream.Transfer{From: from, To: to, SessionID: c.SessionID, Tags: c.tags})
 }
 
-// StartCall rings somebody and holds the conversation when they answer. It returns the call,
-// with the agent's session in its Session field, so the caller can press keys on the call or
-// transfer it.
+// StartCall places a call to to from your phone number from, and returns the call with the
+// agent's session in its Session field. Use the call to press keys or to transfer it.
 //
-// The agent placed this call, so it is told it is navigating: recordings are let finish and
-// menus are answered rather than talked over. A call that was busy, or ended otherwise
-// unanswered, before the session opened is a *stream.RouterError with Code call_unanswered.
+// The agent knows that it placed the call: it waits until a recording ends and answers
+// phone menus, and does not talk over them. If the line is busy, or the call ends without
+// an answer before the session opens, the error is a *stream.RouterError with Code
+// call_unanswered.
 //
-// A voicemail action is checked before the call is placed, so the phone does not ring for a
-// session the router would refuse.
+// StartCall checks the WithVoicemail action before it places the call: the length of its
+// message, and LeaveMessage with a speech-to-speech pipeline (Config.STS). An agent without
+// LLM runs a config stored on the router, which StartCall cannot see. If that config is speech
+// to speech, the router refuses LeaveMessage when it opens the session, after the phone rings.
 func (a *Agent) StartCall(ctx context.Context, from, to string, options ...CallOption) (*OutboundCall, error) {
 	if from == "" || to == "" {
-		return nil, errors.New("agents: a call needs a number to ring from and one to ring")
+		return nil, errors.New("agents: StartCall needs from and to: pass both numbers in E.164 format")
 	}
 	var set callOptions
 	for _, option := range options {
 		option(&set)
 	}
-	if err := checkVoicemail(set); err != nil {
+	speechToSpeech := a.options.LLM != nil && a.options.LLM.STS() != ""
+	if err := checkVoicemail(set.voicemail, speechToSpeech); err != nil {
 		return nil, err
 	}
 
@@ -278,28 +285,37 @@ func (a *Agent) StartCall(ctx context.Context, from, to string, options ...CallO
 		To:           to,
 		Session:      session,
 		phone:        telephony,
+		tags:         a.options.CostTracking,
 	}, nil
 }
 
-// checkVoicemail refuses what the router would refuse once the phone is already ringing.
-func checkVoicemail(set callOptions) error {
-	if set.voicemail == nil {
+// checkVoicemail refuses what the router would refuse only after the phone rings.
+func checkVoicemail(voicemail *acceleration.SessionVoicemail, speechToSpeech bool) error {
+	if voicemail == nil {
 		return nil
 	}
-	switch set.voicemail.Action {
+	switch voicemail.Action {
 	case acceleration.VoicemailActionHangUp:
 	case acceleration.VoicemailActionLeaveMessage:
-		if set.voicemail.Message == nil {
-			return errors.New("agents: a voicemail message is missing; build the action with stream.LeaveMessage")
+		if voicemail.Message == nil {
+			return errors.New("agents: WithVoicemail has leave_message with no message: build the action with stream.LeaveMessage")
 		}
-		if _, err := stream.LeaveMessage(*set.voicemail.Message); err != nil {
-			return err
+		if speechToSpeech {
+			return errors.New("agents: WithVoicemail(stream.LeaveMessage(...)) does not work with a speech-to-speech agent, because the model does not say the message word for word: use stream.HangUp()")
 		}
 	default:
-		return fmt.Errorf("agents: the voicemail action must be hang_up or leave_message, not %q", set.voicemail.Action)
+		return fmt.Errorf("agents: WithVoicemail has the action %q: use stream.HangUp() or stream.LeaveMessage(...)", voicemail.Action)
 	}
-	if set.ringTimeout > maxVoicemailRing {
-		return fmt.Errorf("agents: a call with a voicemail action can ring for %s or less", maxVoicemailRing)
+	if voicemail.Message == nil {
+		return nil
+	}
+	if voicemail.Action == acceleration.VoicemailActionLeaveMessage {
+		_, err := stream.LeaveMessage(*voicemail.Message)
+		return err
+	}
+	// The router limits the message of every action, also of a hand-built hang_up.
+	if utf8.RuneCountInString(*voicemail.Message) > stream.MaxVoicemailMessage {
+		return fmt.Errorf("agents: WithVoicemail has a message over %d characters: shorten it, or build the action with stream.HangUp()", stream.MaxVoicemailMessage)
 	}
 	return nil
 }

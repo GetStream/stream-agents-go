@@ -206,8 +206,8 @@ fmt.Println(token)
   them. Fork a conversation to try it again with a different model or agent. See
   [Session history and forking](https://getstream.io/agents/docs/session-history-and-forking/?server=go-golang).
 - **Telephony.** Buy a phone number from code, and let the agent answer and make calls. A
-  call the agent makes can hang up on or leave a message for an answering machine, and your
-  server can press keys on it or transfer it. See
+  call the agent makes can hang up on or leave a message for an answering machine. Your server
+  can transfer the call, and press keys on it where the vendor can (Telnyx, not Twilio). See
   [Telephony](https://getstream.io/agents/docs/telephony/?server=go-golang).
 - **Model routing.** One API for LLMs, speech to text, text to speech, speech to speech, image
   generation and search. A route tries its preferred model first and fails over to the next one

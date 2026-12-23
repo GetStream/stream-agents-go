@@ -313,6 +313,9 @@ func Accelerated(config Config) *Pipeline {
 func (p *Pipeline) Awaiting(requestID string) { p.awaiting.Store(requestID) }
 
 // Functions are the caller's own, which the model is offered and this process runs.
+// STS is the speech-to-speech model target of the pipeline's config, or "" when it has none.
+func (p *Pipeline) STS() string { return p.config.STS }
+
 func (p *Pipeline) Functions() *tools.Registry {
 	return p.functions
 }

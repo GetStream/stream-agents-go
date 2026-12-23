@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -238,8 +239,9 @@ type OutboundCall struct {
 	Custom map[string]string
 	// Tags are cost labels carried onto the call.
 	Tags map[string]string
-	// DetectVoicemail has the vendor report an answering machine. The agent then does the
-	// phone.voicemail action of its session. A vendor that cannot detect machines ignores it.
+	// DetectVoicemail has the vendor report whether an answering machine answered. If one did,
+	// the agent does the action in phone.voicemail of its session. A vendor that cannot detect
+	// machines ignores it.
 	DetectVoicemail bool
 }
 
@@ -256,7 +258,8 @@ func (p *Phone) Place(ctx context.Context, call OutboundCall) (acceleration.Plac
 		request.SessionId = &call.SessionID
 	}
 	if call.RingTimeout > 0 {
-		seconds := int(call.RingTimeout.Seconds())
+		// Up, not down: 500ms truncated to 0 would ask for the vendor's default ring.
+		seconds := int(math.Ceil(call.RingTimeout.Seconds()))
 		request.RingTimeoutSeconds = &seconds
 	}
 	if call.InitialDigits != "" {
@@ -299,14 +302,14 @@ func HangUp() acceleration.SessionVoicemail {
 // the message word for word.
 func LeaveMessage(message string) (acceleration.SessionVoicemail, error) {
 	if strings.TrimSpace(message) == "" || utf8.RuneCountInString(message) > MaxVoicemailMessage {
-		return acceleration.SessionVoicemail{}, fmt.Errorf("stream: a voicemail message must have 1 to %d characters, not only spaces", MaxVoicemailMessage)
+		return acceleration.SessionVoicemail{}, fmt.Errorf("stream: LeaveMessage needs a message of 1 to %d characters, not only spaces", MaxVoicemailMessage)
 	}
 	return acceleration.SessionVoicemail{Action: acceleration.VoicemailActionLeaveMessage, Message: &message}, nil
 }
 
 // Transfer is a call to hand the person on a session's call over to.
 type Transfer struct {
-	// From is one of the customer's own numbers, which the person at To sees.
+	// From is one of your phone numbers. The person at To sees this number.
 	From string
 	// To is who to transfer to.
 	To string
@@ -316,13 +319,16 @@ type Transfer struct {
 	Tags map[string]string
 }
 
-// Transfer rings To and routes the answered leg into the call of SessionID. It returns when
-// the vendor accepts the call, before To rings. The person already on the call stays on it,
-// and if To does not answer, the call goes on as it was.
+// Transfer calls To from From and puts the person who answers into the call of SessionID. It
+// returns when the vendor accepts the call, before To rings. The person already on the call
+// stays on it, and if To does not answer, the call goes on as it was. Server side only.
+//
+// A *RouterError with Code call_not_confirmed means that the call can still ring, so do not
+// transfer again at once.
 func (p *Phone) Transfer(ctx context.Context, transfer Transfer) (acceleration.PlacedCall, error) {
 	var placed acceleration.PlacedCall
 	if transfer.From == "" || transfer.To == "" || transfer.SessionID == "" {
-		return placed, errors.New("stream: a transfer needs a number to ring from, one to ring and the session to route into")
+		return placed, errors.New("stream: Transfer needs From, To and SessionID: set the one that is empty")
 	}
 
 	request := acceleration.TransferCallRequest{From: transfer.From, To: transfer.To, SessionId: transfer.SessionID}
@@ -332,7 +338,7 @@ func (p *Phone) Transfer(ctx context.Context, transfer Transfer) (acceleration.P
 	}
 	dialled, err := p.client.TransferPhoneCallWithResponse(ctx, request)
 	if err != nil {
-		return placed, fmt.Errorf("stream: transferring to %s: %w", transfer.To, err)
+		return placed, fmt.Errorf("stream: transferring into session %q: %w", transfer.SessionID, err)
 	}
 	result, err := answer(dialled.JSON202, dialled.HTTPResponse, dialled.Body)
 	if err != nil {
@@ -342,19 +348,21 @@ func (p *Phone) Transfer(ctx context.Context, transfer Transfer) (acceleration.P
 }
 
 // PressDigits presses keys on a placed call, e.g. to get through a phone menu: 0-9, A-D, *
-// and #, with w a short pause and W a long one. The router finds the call by its vendor and
-// the vendor's call id, both on the PlacedCall.
+// and #, with w a short pause and W a long one. Server side only.
+//
+// The router finds the call by vendorCallID and vendor, both on the PlacedCall. An empty
+// vendor matches any vendor: the PlacedCall of a transfer has none.
 func (p *Phone) PressDigits(ctx context.Context, vendor, vendorCallID, digits string) error {
-	if vendor == "" || vendorCallID == "" {
-		return errors.New("stream: pressing keys needs the vendor of the call and its call id")
+	if !pathValue(vendorCallID) {
+		return fmt.Errorf("stream: PressDigits needs a vendor call ID, not %q: use VendorCallId of the PlacedCall", vendorCallID)
 	}
 	if digits == "" {
-		return errors.New("stream: there are no keys to press")
+		return errors.New("stream: PressDigits has no keys to press: pass them in digits, for example \"ww1#\"")
 	}
 	// The digits stay out of every error and log: they can be a PIN.
 	pressed, err := p.client.PressPhoneDigitsWithResponse(ctx, vendorCallID, acceleration.PressDigitsRequest{Digits: digits, Vendor: vendor})
 	if err != nil {
-		return fmt.Errorf("stream: pressing keys on %s: %w", vendorCallID, err)
+		return fmt.Errorf("stream: pressing keys on %q: %w", vendorCallID, err)
 	}
 	if pressed.StatusCode() != http.StatusNoContent {
 		return refusal(pressed.HTTPResponse, pressed.Body)
@@ -363,16 +371,27 @@ func (p *Phone) PressDigits(ctx context.Context, vendor, vendorCallID, digits st
 }
 
 // Release gives a number back to its vendor, which stops its monthly charge. It cannot be
-// undone: the number may go to somebody else.
+// undone: the number may go to somebody else. Server side only.
+//
+// A 404 after a request whose answer was lost can mean that the number is already released.
 func (p *Phone) Release(ctx context.Context, number string) error {
+	if !pathValue(number) {
+		return fmt.Errorf("stream: Release needs a number in E.164 format, not %q", number)
+	}
 	released, err := p.client.ReleasePhoneNumberWithResponse(ctx, number)
 	if err != nil {
-		return fmt.Errorf("stream: releasing %s: %w", number, err)
+		return fmt.Errorf("stream: releasing %q: %w", number, err)
 	}
 	if released.StatusCode() != http.StatusNoContent {
 		return refusal(released.HTTPResponse, released.Body)
 	}
 	return nil
+}
+
+// pathValue reports whether value can be one path segment: the client resolves "." and ".."
+// to another path before it sends the request.
+func pathValue(value string) bool {
+	return value != "" && value != "." && value != ".."
 }
 
 // becauseOf renders the vendors that were not part of an answer, since a search that found
