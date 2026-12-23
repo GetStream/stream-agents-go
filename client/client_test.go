@@ -2444,9 +2444,7 @@ func videoCallAsked(t *testing.T, session *Session) string {
 		_, _ = w.Write([]byte(`{}`))
 	}))
 	t.Cleanup(fake.Close)
-	t.Setenv("STREAM_BASE_URL", fake.URL)
-	t.Setenv(stream.APIKeyEnv, "key")
-	t.Setenv(stream.APISecretEnv, "secret")
+	streamAt(t, fake.URL)
 
 	video, err := session.Video()
 	if err != nil {

@@ -19,7 +19,7 @@ const testStreamKey = "key-for-the-error-tests"
 // streamAt points chat and video at a Stream API at base, as an app's environment does.
 func streamAt(t *testing.T, base string) {
 	t.Helper()
-	t.Setenv("STREAM_BASE_URL", base)
+	t.Setenv(getstream.EnvStreamBaseUrl, base)
 	t.Setenv(stream.APIKeyEnv, testStreamKey)
 	t.Setenv(stream.APISecretEnv, "secret123")
 }

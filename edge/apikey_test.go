@@ -20,7 +20,7 @@ const testKey = "key-for-the-error-tests"
 // callAt makes an Edge whose Stream API is at base, and creates a call on it.
 func callAt(t *testing.T, ctx context.Context, base string) (Call, error) {
 	t.Helper()
-	t.Setenv("STREAM_BASE_URL", base)
+	t.Setenv(getstream.EnvStreamBaseUrl, base)
 	transport, err := New(Options{APIKey: testKey, APISecret: "secret123"})
 	require.NoError(t, err)
 	return transport.CreateCall(ctx, Call{ID: "c1", Type: "default"}, User{ID: "owner"})
