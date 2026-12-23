@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"github.com/GetStream/stream-agents-go/internal/redact"
 )
 
 // closeWriteWait is the maximum time to send the WebSocket close frame on shutdown. With this
@@ -146,7 +148,7 @@ func (s *Socket) Open(ctx context.Context) error {
 		if response != nil {
 			return refusedSocket(response, err)
 		}
-		return fmt.Errorf("stream: dialling %s: %w", withoutAPIKey(address), err)
+		return fmt.Errorf("stream: dialling %s: %w", redact.WithoutAPIKey(address), redact.URLError(err))
 	}
 
 	s.mu.Lock()

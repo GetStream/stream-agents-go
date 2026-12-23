@@ -180,10 +180,10 @@ func (s *APIKeyInErrorsSuite) TestAWorkerThatCannotReconnectLogsTheRouterWithout
 	s.NotContains(logged.String(), s.key)
 }
 
-func (s *APIKeyInErrorsSuite) TestAURLThatDoesNotParseKeepsNothingAfterItsQuestionMark() {
-	s.Equal("ws://host\x7f/x", withoutAPIKey("ws://host\x7f/x?api_key="+s.key))
-}
+func (s *APIKeyInErrorsSuite) TestAnAddressThatDoesNotParseDoesNotQuoteTheAPIKey() {
+	err := NewSocket("ws://ho st/v1/x?api_key="+s.key, nil, nil, discarded()).Open(s.T().Context())
 
-func (s *APIKeyInErrorsSuite) TestAURLWithoutAnAPIKeyIsQuotedExactlyAsItWas() {
-	s.Equal("ws://host/a b?x=1", withoutAPIKey("ws://host/a b?x=1"))
+	s.Require().Error(err)
+	s.Equal(`stream: dialling ws://ho st/v1/x: parse "ws://ho st/v1/x": invalid character " " in host name`, err.Error())
+	s.NotContains(err.Error(), s.key)
 }

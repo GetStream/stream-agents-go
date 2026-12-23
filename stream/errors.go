@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/GetStream/stream-agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/internal/redact"
 )
 
 // RequestIDHeader names the request the router answered, which is what to quote to support
@@ -164,11 +164,9 @@ type readable struct{ doer acceleration.HttpRequestDoer }
 
 func (r readable) Do(request *http.Request) (*http.Response, error) {
 	response, err := r.doer.Do(request)
-	// net/http puts the whole URL, api_key included, in the error of a failed request, and apps
-	// often log that error.
-	if failed, ok := err.(*url.Error); ok {
-		failed.URL = withoutAPIKey(failed.URL)
-	}
+	// net/http quotes the whole URL, api_key included, in the error of a failed request. Apps often
+	// log that error.
+	err = redact.URLError(err)
 	if err != nil || response.StatusCode < http.StatusBadRequest ||
 		!strings.Contains(response.Header.Get("Content-Type"), "json") {
 		return response, err
@@ -185,21 +183,4 @@ func (r readable) Do(request *http.Request) (*http.Response, error) {
 		response.Header.Del("Content-Type")
 	}
 	return response, nil
-}
-
-// withoutAPIKey returns raw without its api_key parameter, so that an error can quote the URL.
-// A URL that does not parse loses its whole query, so the key cannot stay in it.
-func withoutAPIKey(raw string) string {
-	parsed, err := url.Parse(raw)
-	if err != nil {
-		before, _, _ := strings.Cut(raw, "?")
-		return before
-	}
-	query := parsed.Query()
-	if !query.Has(APIKeyParam) {
-		return raw
-	}
-	query.Del(APIKeyParam)
-	parsed.RawQuery = query.Encode()
-	return parsed.String()
 }
