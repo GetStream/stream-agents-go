@@ -19,8 +19,8 @@ import (
 	"github.com/GetStream/stream-agents-go/acceleration"
 )
 
-// APIKeyInErrorsSuite fails requests and sockets of an app that sends its API key in the URL,
-// and reads what the returned error quotes of that URL.
+// APIKeyInErrorsSuite makes requests and sockets fail for an app that sends its API key in the
+// URL, and checks which part of the URL each error quotes.
 type APIKeyInErrorsSuite struct {
 	suite.Suite
 	key string
@@ -45,7 +45,8 @@ func (s *APIKeyInErrorsSuite) backend(httpClient *http.Client) Backend {
 		HTTPClient: httpClient}
 }
 
-// listCredits asks backend for a page of credits, a request with a query of its own.
+// listCredits asks backend for a page of credits. The request has a query of its own, so a test
+// can see that the other parameters stay.
 func (s *APIKeyInErrorsSuite) listCredits(ctx context.Context, backend Backend) error {
 	api, err := backend.Client()
 	s.Require().NoError(err)
@@ -55,12 +56,17 @@ func (s *APIKeyInErrorsSuite) listCredits(ctx context.Context, backend Backend) 
 	return err
 }
 
-// requireQuoted checks that err is the *url.Error of a failed GET that quotes want as its URL
-// and nothing more of the request.
-func (s *APIKeyInErrorsSuite) requireQuoted(err error, want string) *url.Error {
+// creditsURL is the URL of listCredits without the API key.
+func (s *APIKeyInErrorsSuite) creditsURL() string {
+	return "http://" + s.closed + "/v1/account/credits?limit=5"
+}
+
+// requireQuoted checks that err is the *url.Error of a failed listCredits, that it quotes
+// creditsURL and that it does not hold the API key.
+func (s *APIKeyInErrorsSuite) requireQuoted(err error) *url.Error {
 	var failed *url.Error
 	s.Require().ErrorAs(err, &failed)
-	s.Equal(fmt.Sprintf("Get %q: %s", want, failed.Err), err.Error())
+	s.Equal(fmt.Sprintf("Get %q: %s", s.creditsURL(), failed.Err), err.Error())
 	s.NotContains(err.Error(), s.key)
 	return failed
 }
@@ -68,13 +74,13 @@ func (s *APIKeyInErrorsSuite) requireQuoted(err error, want string) *url.Error {
 func (s *APIKeyInErrorsSuite) TestARequestThatCannotConnectDoesNotQuoteTheAPIKey() {
 	err := s.listCredits(s.T().Context(), s.backend(nil))
 
-	s.requireQuoted(err, "http://"+s.closed+"/v1/account/credits?limit=5")
+	s.requireQuoted(err)
 }
 
 func (s *APIKeyInErrorsSuite) TestARequestOnAnHTTPClientWithNoTransportDoesNotQuoteTheAPIKey() {
 	err := s.listCredits(s.T().Context(), s.backend(&http.Client{}))
 
-	s.requireQuoted(err, "http://"+s.closed+"/v1/account/credits?limit=5")
+	s.requireQuoted(err)
 }
 
 func (s *APIKeyInErrorsSuite) TestARequestOnTheAppsOwnTransportDoesNotQuoteTheAPIKey() {
@@ -84,7 +90,7 @@ func (s *APIKeyInErrorsSuite) TestARequestOnTheAppsOwnTransportDoesNotQuoteTheAP
 
 	err := s.listCredits(s.T().Context(), s.backend(&http.Client{Transport: transport}))
 
-	s.Equal(`Get "http://`+s.closed+`/v1/account/credits?limit=5": connection refused`, err.Error())
+	s.Equal(`Get "`+s.creditsURL()+`": connection refused`, err.Error())
 }
 
 func (s *APIKeyInErrorsSuite) TestARequestPastItsDeadlineIsStillADeadlineWithoutTheAPIKey() {
@@ -93,7 +99,7 @@ func (s *APIKeyInErrorsSuite) TestARequestPastItsDeadlineIsStillADeadlineWithout
 
 	err := s.listCredits(ctx, s.backend(nil))
 
-	failed := s.requireQuoted(err, "http://"+s.closed+"/v1/account/credits?limit=5")
+	failed := s.requireQuoted(err)
 	s.ErrorIs(err, context.DeadlineExceeded)
 	s.True(failed.Timeout())
 }
@@ -104,14 +110,14 @@ func (s *APIKeyInErrorsSuite) TestACancelledRequestIsStillCancelledWithoutTheAPI
 
 	err := s.listCredits(ctx, s.backend(nil))
 
-	s.requireQuoted(err, "http://"+s.closed+"/v1/account/credits?limit=5")
+	s.requireQuoted(err)
 	s.ErrorIs(err, context.Canceled)
 }
 
 func (s *APIKeyInErrorsSuite) TestARequestWithoutAnAPIKeyQuotesItsURLAsItWas() {
 	err := s.listCredits(s.T().Context(), Backend{URL: "http://" + s.closed, CustomerID: "acme"})
 
-	s.requireQuoted(err, "http://"+s.closed+"/v1/account/credits?limit=5")
+	s.requireQuoted(err)
 }
 
 // dial opens a dispatch socket of backend and returns why it failed.

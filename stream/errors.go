@@ -164,7 +164,8 @@ type readable struct{ doer acceleration.HttpRequestDoer }
 
 func (r readable) Do(request *http.Request) (*http.Response, error) {
 	response, err := r.doer.Do(request)
-	// net/http quotes the whole URL in a failed request's error, and an app often logs that error.
+	// net/http puts the whole URL, api_key included, in the error of a failed request, and apps
+	// often log that error.
 	if failed, ok := err.(*url.Error); ok {
 		failed.URL = withoutAPIKey(failed.URL)
 	}
@@ -186,8 +187,8 @@ func (r readable) Do(request *http.Request) (*http.Response, error) {
 	return response, nil
 }
 
-// withoutAPIKey is raw without its api_key parameter, for an error that quotes the URL. A URL
-// that does not parse loses its whole query, so the key cannot stay in it by mistake.
+// withoutAPIKey returns raw without its api_key parameter, so that an error can quote the URL.
+// A URL that does not parse loses its whole query, so the key cannot stay in it.
 func withoutAPIKey(raw string) string {
 	parsed, err := url.Parse(raw)
 	if err != nil {
