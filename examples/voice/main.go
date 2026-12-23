@@ -152,7 +152,11 @@ func start(ctx context.Context, agent *agents.Agent, number, dial string, buy bo
 		return agent.Join(ctx)
 	case dial != "":
 		fmt.Printf("ringing %s from %s\n", dial, number)
-		return agent.StartCall(ctx, number, dial)
+		call, err := agent.StartCall(ctx, number, dial)
+		if err != nil {
+			return nil, err
+		}
+		return call.Session, nil
 	default:
 		fmt.Println("waiting for a call on", number)
 		return agent.WaitForCall(ctx, number)

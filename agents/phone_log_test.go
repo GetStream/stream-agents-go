@@ -62,9 +62,9 @@ func (s *PhoneLogSuite) TestACallPlacedIsLoggedByTheLastFourDigitsOfItsNumbers()
 	})})
 	s.Require().NoError(err)
 
-	session, err := agent.StartCall(s.T().Context(), "+15125551234", "+351210000000")
+	call, err := agent.StartCall(s.T().Context(), "+15125551234", "+351210000000")
 	s.Require().NoError(err)
-	s.Require().NoError(session.Close(context.WithoutCancel(s.T().Context())))
+	s.Require().NoError(call.Session.Close(context.WithoutCancel(s.T().Context())))
 
 	s.NotContains(logged.String(), "+351210000000")
 	s.NotContains(logged.String(), "351210000000")

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/GetStream/stream-agents-go/acceleration"
 )
@@ -233,13 +234,13 @@ type OutboundCall struct {
 	// InitialDigits are pressed once the person answers, for reaching an extension behind
 	// a menu, e.g. "ww1234#".
 	InitialDigits string
-	// Headers are carried to the person's leg as custom SIP headers. Only some vendors
-	// can express these, and one that cannot refuses the call.
-	Headers map[string]string
 	// Custom is put on the Stream call, where the agent in it can read it.
 	Custom map[string]string
 	// Tags are cost labels carried onto the call.
 	Tags map[string]string
+	// DetectVoicemail has the vendor report an answering machine. The agent then does the
+	// phone.voicemail action of its session. A vendor that cannot detect machines ignores it.
+	DetectVoicemail bool
 }
 
 // Place rings somebody and bridges the answered leg into a Stream call.
@@ -261,10 +262,6 @@ func (p *Phone) Place(ctx context.Context, call OutboundCall) (acceleration.Plac
 	if call.InitialDigits != "" {
 		request.InitialDigits = &call.InitialDigits
 	}
-	if len(call.Headers) > 0 {
-		headers := call.Headers
-		request.Headers = &headers
-	}
 	if len(call.Custom) > 0 {
 		custom := call.Custom
 		request.Custom = &custom
@@ -272,6 +269,9 @@ func (p *Phone) Place(ctx context.Context, call OutboundCall) (acceleration.Plac
 	if len(call.Tags) > 0 {
 		labels := call.Tags
 		request.Tags = &labels
+	}
+	if call.DetectVoicemail {
+		request.DetectVoicemail = &call.DetectVoicemail
 	}
 
 	dialled, err := p.client.PlacePhoneCallWithResponse(ctx, request)
@@ -283,6 +283,96 @@ func (p *Phone) Place(ctx context.Context, call OutboundCall) (acceleration.Plac
 		return placed, err
 	}
 	return *result, nil
+}
+
+// MaxVoicemailMessage is the longest message the agent leaves on an answering machine, in
+// characters.
+const MaxVoicemailMessage = 1000
+
+// HangUp is the voicemail action that ends the call without a word when a machine answers.
+func HangUp() acceleration.SessionVoicemail {
+	return acceleration.SessionVoicemail{Action: acceleration.VoicemailActionHangUp}
+}
+
+// LeaveMessage is the voicemail action that says message after the machine's greeting, then
+// ends the call. The router refuses it for a speech-to-speech agent, whose model does not say
+// the message word for word.
+func LeaveMessage(message string) (acceleration.SessionVoicemail, error) {
+	if strings.TrimSpace(message) == "" || utf8.RuneCountInString(message) > MaxVoicemailMessage {
+		return acceleration.SessionVoicemail{}, fmt.Errorf("stream: a voicemail message must have 1 to %d characters, not only spaces", MaxVoicemailMessage)
+	}
+	return acceleration.SessionVoicemail{Action: acceleration.VoicemailActionLeaveMessage, Message: &message}, nil
+}
+
+// Transfer is a call to hand the person on a session's call over to.
+type Transfer struct {
+	// From is one of the customer's own numbers, which the person at To sees.
+	From string
+	// To is who to transfer to.
+	To string
+	// SessionID is the session whose call the new leg is routed into.
+	SessionID string
+	// Tags are cost labels carried onto the call.
+	Tags map[string]string
+}
+
+// Transfer rings To and routes the answered leg into the call of SessionID. It returns when
+// the vendor accepts the call, before To rings. The person already on the call stays on it,
+// and if To does not answer, the call goes on as it was.
+func (p *Phone) Transfer(ctx context.Context, transfer Transfer) (acceleration.PlacedCall, error) {
+	var placed acceleration.PlacedCall
+	if transfer.From == "" || transfer.To == "" || transfer.SessionID == "" {
+		return placed, errors.New("stream: a transfer needs a number to ring from, one to ring and the session to route into")
+	}
+
+	request := acceleration.TransferCallRequest{From: transfer.From, To: transfer.To, SessionId: transfer.SessionID}
+	if len(transfer.Tags) > 0 {
+		labels := transfer.Tags
+		request.Tags = &labels
+	}
+	dialled, err := p.client.TransferPhoneCallWithResponse(ctx, request)
+	if err != nil {
+		return placed, fmt.Errorf("stream: transferring to %s: %w", transfer.To, err)
+	}
+	result, err := answer(dialled.JSON202, dialled.HTTPResponse, dialled.Body)
+	if err != nil {
+		return placed, err
+	}
+	return *result, nil
+}
+
+// PressDigits presses keys on a placed call, e.g. to get through a phone menu: 0-9, A-D, *
+// and #, with w a short pause and W a long one. The router finds the call by its vendor and
+// the vendor's call id, both on the PlacedCall.
+func (p *Phone) PressDigits(ctx context.Context, vendor, vendorCallID, digits string) error {
+	if vendor == "" || vendorCallID == "" {
+		return errors.New("stream: pressing keys needs the vendor of the call and its call id")
+	}
+	if digits == "" {
+		return errors.New("stream: there are no keys to press")
+	}
+	// The digits stay out of every error and log: they can be a PIN.
+	pressed, err := p.client.PressPhoneDigitsWithResponse(ctx, vendorCallID, acceleration.PressDigitsRequest{Digits: digits, Vendor: vendor})
+	if err != nil {
+		return fmt.Errorf("stream: pressing keys on %s: %w", vendorCallID, err)
+	}
+	if pressed.StatusCode() != http.StatusNoContent {
+		return refusal(pressed.HTTPResponse, pressed.Body)
+	}
+	return nil
+}
+
+// Release gives a number back to its vendor, which stops its monthly charge. It cannot be
+// undone: the number may go to somebody else.
+func (p *Phone) Release(ctx context.Context, number string) error {
+	released, err := p.client.ReleasePhoneNumberWithResponse(ctx, number)
+	if err != nil {
+		return fmt.Errorf("stream: releasing %s: %w", number, err)
+	}
+	if released.StatusCode() != http.StatusNoContent {
+		return refusal(released.HTTPResponse, released.Body)
+	}
+	return nil
 }
 
 // becauseOf renders the vendors that were not part of an answer, since a search that found
