@@ -19,6 +19,9 @@ import (
 	"github.com/GetStream/stream-agents-go/acceleration"
 )
 
+// dialling starts the error of a socket that could not be opened.
+const dialling = "stream: dialling "
+
 // APIKeyInErrorsSuite makes requests and sockets fail for an app that sends its API key in the
 // URL, and checks which part of the URL each error quotes.
 type APIKeyInErrorsSuite struct {
@@ -131,14 +134,14 @@ func (s *APIKeyInErrorsSuite) dial(backend Backend) error {
 func (s *APIKeyInErrorsSuite) TestASocketThatCannotConnectDoesNotQuoteTheAPIKey() {
 	err := s.dial(s.backend(nil))
 
-	s.Equal("stream: dialling ws://"+s.closed+DispatchPath+"?active=0&capacity=3: "+errors.Unwrap(err).Error(), err.Error())
+	s.Equal(dialling+"ws://"+s.closed+DispatchPath+"?active=0&capacity=3: "+errors.Unwrap(err).Error(), err.Error())
 	s.NotContains(err.Error(), s.key)
 }
 
 func (s *APIKeyInErrorsSuite) TestASocketWithoutAnAPIKeyQuotesItsURLAsItWas() {
 	err := s.dial(Backend{URL: "http://" + s.closed, CustomerID: "acme"})
 
-	s.Equal("stream: dialling ws://"+s.closed+DispatchPath+"?capacity=3&active=0: "+errors.Unwrap(err).Error(), err.Error())
+	s.Equal(dialling+"ws://"+s.closed+DispatchPath+"?capacity=3&active=0: "+errors.Unwrap(err).Error(), err.Error())
 }
 
 func (s *APIKeyInErrorsSuite) TestASocketTheRouterRefusesDoesNotQuoteTheAPIKey() {
@@ -155,7 +158,7 @@ func (s *APIKeyInErrorsSuite) TestASocketTheRouterRefusesDoesNotQuoteTheAPIKey()
 func (s *APIKeyInErrorsSuite) TestAWorkerThatCannotReconnectLogsTheRouterWithoutTheAPIKey() {
 	var router *pool
 	router = newPool(s.T(), func(connection *websocket.Conn) {
-		// The router goes away for good: the worker's next dials are refused.
+		// The router stops listening, so every later connection attempt from the worker is refused.
 		_ = router.Listener.Close()
 		_ = connection.UnderlyingConn().Close()
 	})
@@ -176,7 +179,7 @@ func (s *APIKeyInErrorsSuite) TestAWorkerThatCannotReconnectLogsTheRouterWithout
 	stop()
 	_ = stopped()
 
-	s.Contains(logged.String(), "stream: dialling ws://"+strings.TrimPrefix(router.URL, "http://")+DispatchPath+"?")
+	s.Contains(logged.String(), dialling+"ws://"+strings.TrimPrefix(router.URL, "http://")+DispatchPath+"?")
 	s.NotContains(logged.String(), s.key)
 }
 
@@ -184,6 +187,6 @@ func (s *APIKeyInErrorsSuite) TestAnAddressThatDoesNotParseDoesNotQuoteTheAPIKey
 	err := NewSocket("ws://ho st/v1/x?api_key="+s.key, nil, nil, discarded()).Open(s.T().Context())
 
 	s.Require().Error(err)
-	s.Equal(`stream: dialling ws://ho st/v1/x: parse "ws://ho st/v1/x": invalid character " " in host name`, err.Error())
+	s.Equal(dialling+`ws://ho st/v1/x: parse "ws://ho st/v1/x": invalid character " " in host name`, err.Error())
 	s.NotContains(err.Error(), s.key)
 }

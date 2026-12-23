@@ -467,7 +467,7 @@ func (s *SocketRegionSuite) TestASocketThatCannotReachTheDefaultURLDoesNotQuoteT
 
 	err := s.transcribe(s.backend())
 
-	s.EqualError(err, "stream: dialling wss://"+homeHost+"/v1/stt/stream: connection refused")
+	s.EqualError(err, dialling+"wss://"+homeHost+"/v1/stt/stream: connection refused")
 }
 
 func (s *SocketRegionSuite) TestASocketThatCannotReachTheRegionItWasSentToDoesNotQuoteTheAPIKey() {
@@ -476,7 +476,7 @@ func (s *SocketRegionSuite) TestASocketThatCannotReachTheRegionItWasSentToDoesNo
 
 	err := s.transcribe(s.backend())
 
-	s.EqualError(err, "stream: dialling wss://"+otherHost+"/v1/stt/stream: connection refused")
+	s.EqualError(err, dialling+"wss://"+otherHost+"/v1/stt/stream: connection refused")
 }
 
 func (s *SocketRegionSuite) TestTheHandshakeGoesThroughTheHTTPClientsTransport() {

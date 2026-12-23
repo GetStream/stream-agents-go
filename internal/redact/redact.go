@@ -25,9 +25,8 @@ func Number(number string) string {
 	return "***" + string(runes[len(runes)-4:])
 }
 
-// WithoutAPIKey returns raw without its api_key parameter, so that an error can quote the URL.
-// A URL that does not parse keeps nothing after its "?", since the key could be anywhere in the
-// query.
+// WithoutAPIKey returns raw with the api_key parameter removed. If raw does not parse, it returns
+// raw up to the first "?", since the key could be anywhere in the query.
 func WithoutAPIKey(raw string) string {
 	parsed, err := url.Parse(raw)
 	if err != nil {
