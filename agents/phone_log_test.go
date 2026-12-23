@@ -62,13 +62,34 @@ func (s *PhoneLogSuite) TestACallPlacedIsLoggedByTheLastFourDigitsOfItsNumbers()
 	})})
 	s.Require().NoError(err)
 
-	session, err := agent.StartCall(s.T().Context(), "+15125551234", "+351210000000")
+	call, err := agent.StartCall(s.T().Context(), "+15125551234", "+351210000000")
 	s.Require().NoError(err)
-	s.Require().NoError(session.Close(context.WithoutCancel(s.T().Context())))
+	s.Require().NoError(call.Session.Close(context.WithoutCancel(s.T().Context())))
 
 	s.NotContains(logged.String(), "+351210000000")
 	s.NotContains(logged.String(), "351210000000")
 	s.NotContains(logged.String(), "+15125551234")
 	s.Contains(logged.String(), `"to":"***0000"`)
 	s.Contains(logged.String(), `"from":"***1234"`)
+}
+
+func (s *PhoneLogSuite) TestACallPlacedLogsNeitherItsKeysNorItsVoicemailMessage() {
+	_, url, _ := placingRouter(s.T(), "session-a", "telnyx")
+	logged := &captured{}
+	logger := slog.New(slog.NewJSONHandler(logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	agent, err := New(Options{Name: "jean", Logger: logger, LLM: stream.Accelerated(stream.Config{
+		Backend: stream.Backend{URL: url, CustomerID: "acme"},
+		Logger:  logger,
+	})})
+	s.Require().NoError(err)
+	message, err := stream.LeaveMessage("Call us back about order 98765.")
+	s.Require().NoError(err)
+
+	call, err := agent.StartCall(s.T().Context(), "+15125551234", "+15125550123",
+		WithInitialDigits("ww4321#"), WithVoicemail(message))
+	s.Require().NoError(err)
+	s.Require().NoError(call.Session.Close(context.WithoutCancel(s.T().Context())))
+
+	s.NotContains(logged.String(), "4321")
+	s.NotContains(logged.String(), "98765")
 }
