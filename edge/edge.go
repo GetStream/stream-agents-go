@@ -11,8 +11,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
 	"os"
 	"strings"
@@ -20,7 +18,7 @@ import (
 
 	getstream "github.com/GetStream/getstream-go/v5"
 
-	"github.com/GetStream/stream-agents-go/internal/redact"
+	"github.com/GetStream/stream-agents-go/internal/streamclient"
 )
 
 const (
@@ -89,33 +87,11 @@ func New(options Options) (*Edge, error) {
 		monitor = DefaultMonitorBaseURL
 	}
 
-	client, err := newClient(apiKey, apiSecret)
+	client, err := streamclient.New(apiKey, apiSecret)
 	if err != nil {
 		return nil, fmt.Errorf("edge: %w", err)
 	}
 	return &Edge{apiKey: apiKey, apiSecret: apiSecret, monitorURL: monitor, client: client}, nil
-}
-
-// newClient is a getstream-go client whose requests are sent through withoutAPIKey.
-func newClient(apiKey, apiSecret string) (*getstream.Stream, error) {
-	// getstream-go sets up its timeouts and connection limits only when no HTTP client is given.
-	// This first client is built to lend that default HTTP client to the second.
-	defaults, err := getstream.NewClient(apiKey, apiSecret,
-		getstream.WithLogger(getstream.NewDefaultLogger(io.Discard, "", 0, getstream.LogLevelError)))
-	if err != nil {
-		return nil, err
-	}
-	return getstream.NewClient(apiKey, apiSecret, getstream.WithHTTPClient(withoutAPIKey{defaults.HttpClient()}))
-}
-
-// withoutAPIKey sends requests through the client it holds. getstream-go puts the API key in the
-// URL of every request and copies the URL of a failed one into its error, so the key is
-// taken out of that URL here.
-type withoutAPIKey struct{ client getstream.HttpClient }
-
-func (w withoutAPIKey) Do(request *http.Request) (*http.Response, error) {
-	response, err := w.client.Do(request)
-	return response, redact.URLError(err)
 }
 
 // CreateCall creates the call the backend will join, or returns the one already under that

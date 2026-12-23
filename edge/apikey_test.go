@@ -98,19 +98,3 @@ func TestACallStreamRefusesDoesNotQuoteTheAPIKey(t *testing.T) {
 	require.ErrorContains(t, err, "the call type is not valid")
 	require.NotContains(t, err.Error(), testKey)
 }
-
-// getstream-go gives its own client a 30 second timeout and five connections per host. Wrapping
-// the client must not lose them.
-func TestTheClientCallsAreMadeWithGetstreamsOwnTimeoutAndConnectionLimits(t *testing.T) {
-	transport := credentials(t)
-
-	sender, ok := transport.client.HttpClient().(withoutAPIKey)
-	require.True(t, ok)
-	inner, ok := sender.client.(*http.Client)
-	require.True(t, ok)
-	require.Equal(t, 30*time.Second, inner.Timeout)
-	tuned, ok := inner.Transport.(*http.Transport)
-	require.True(t, ok)
-	require.Equal(t, 5, tuned.MaxConnsPerHost)
-	require.Equal(t, 55*time.Second, tuned.IdleConnTimeout)
-}
