@@ -772,6 +772,21 @@ func (e ClassifyQuestionType) Valid() bool {
 	}
 }
 
+// Defines values for ConfirmConsentCommandType.
+const (
+	ConfirmConsent ConfirmConsentCommandType = "confirm_consent"
+)
+
+// Valid indicates whether the value is a known member of the ConfirmConsentCommandType enum.
+func (e ConfirmConsentCommandType) Valid() bool {
+	switch e {
+	case ConfirmConsent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConnectionDefinitionStatus.
 const (
 	Broken   ConnectionDefinitionStatus = "broken"
@@ -4055,9 +4070,10 @@ type AddTrunkNumberRequest struct {
 	Tags *map[string]string `json:"tags,omitempty"`
 }
 
-// AgentCalls The tools of an agent on a phone call: end the call, press keys and transfer. A tool that you set replaces all stored settings of that tool.
+// AgentCalls The tools of an agent on a phone call: end the call, press keys, hear keys and transfer. A tool that you set replaces all stored settings of that tool, except that a transfer sent without sip_destinations keeps the stored SIP destinations.
 type AgentCalls struct {
 	EndCall  *EndCallSettings  `json:"end_call,omitempty"`
+	Keypad   *KeypadSettings   `json:"keypad,omitempty"`
 	Press    *PressSettings    `json:"press,omitempty"`
 	Transfer *TransferSettings `json:"transfer,omitempty"`
 }
@@ -4099,7 +4115,7 @@ type AgentConfig struct {
 	// Agents The text agents of the app that this agent can give work to.
 	Agents *[]ChildAgent `json:"agents,omitempty"`
 
-	// Calls The tools of an agent on a phone call: end the call, press keys and transfer. A tool that you set replaces all stored settings of that tool.
+	// Calls The tools of an agent on a phone call: end the call, press keys, hear keys and transfer. A tool that you set replaces all stored settings of that tool, except that a transfer sent without sip_destinations keeps the stored SIP destinations.
 	Calls *AgentCalls `json:"calls,omitempty"`
 
 	// Channels The phone lines of the agent, in addition to its Stream Chat channel. Only one agent config can use a number.
@@ -4209,7 +4225,7 @@ type AgentConfigPatch struct {
 	// Agents The text agents of the app that this agent can give work to. Only a text agent can have agents. It replaces the stored list. With an empty list, the router removes it.
 	Agents *[]ChildAgent `json:"agents,omitempty"`
 
-	// Calls The tools of an agent on a phone call: end the call, press keys and transfer. A tool that you set replaces all stored settings of that tool.
+	// Calls The tools of an agent on a phone call: end the call, press keys, hear keys and transfer. A tool that you set replaces all stored settings of that tool, except that a transfer sent without sip_destinations keeps the stored SIP destinations.
 	Calls *AgentCalls `json:"calls,omitempty"`
 
 	// Channels The phone lines of the agent, in addition to its Stream Chat channel. Only one agent config can use a number.
@@ -4346,7 +4362,7 @@ type AgentConfigRequest struct {
 	// Agents The text agents of the app that this text agent can give work to, as tools of its model. Each agent must be a text agent that has no agents. The list must not contain this agent. If you do not set it in an update, the stored list does not change.
 	Agents *[]ChildAgent `json:"agents,omitempty"`
 
-	// Calls The tools of an agent on a phone call: end the call, press keys and transfer. A tool that you set replaces all stored settings of that tool.
+	// Calls The tools of an agent on a phone call: end the call, press keys, hear keys and transfer. A tool that you set replaces all stored settings of that tool, except that a transfer sent without sip_destinations keeps the stored SIP destinations.
 	Calls *AgentCalls `json:"calls,omitempty"`
 
 	// Channels The phone lines of the agent, in addition to its Stream Chat channel. Only one agent config can use a number.
@@ -4577,7 +4593,7 @@ type AgentLimits struct {
 	// MaxDurationSeconds Maximum duration of a voice session in seconds before the router ends the call automatically. Omitted is 1800 (30 minutes); 0 means unlimited. Can be overridden per call through the session API.
 	MaxDurationSeconds *int `json:"max_duration_seconds,omitempty"`
 
-	// MaxIdleTimeoutSeconds Maximum time in seconds a voice session may remain idle with no conversation activity before the router ends the call automatically. Omitted is 60 (60 seconds). Must be at least 1; 0 is not allowed.
+	// MaxIdleTimeoutSeconds Maximum time in seconds a voice session may remain idle with no conversation activity before the router ends the call automatically. A call that is not a phone call is also idle while only the agent is in it. Omitted is 60 (60 seconds). Must be at least 1; 0 is not allowed.
 	MaxIdleTimeoutSeconds *int `json:"max_idle_timeout_seconds,omitempty"`
 }
 
@@ -4814,9 +4830,15 @@ type AttachedNumber struct {
 	AgentConfigId *string `json:"agent_config_id,omitempty"`
 	RouteId       string  `json:"route_id"`
 
-	// SipUri The SIP URI that the vendor sends the calls to: the Stream trunk with the number as the user part, for example sip:+15125551234@sip.stream-io-api.com.
-	SipUri  string `json:"sip_uri"`
-	TrunkId string `json:"trunk_id"`
+	// SipPassword The password your carrier uses to sign in to the Stream trunk. Set it at your carrier together with sip_username. It is set only for a number on your own SIP trunk. An attach of a number that is already attached does not return it, so save it and keep it secret.
+	SipPassword *string `json:"sip_password,omitempty"`
+
+	// SipUri The SIP URI that the vendor sends the calls to: the Stream trunk with the number as the user part, for example sip:+15125551234@sip.stream-io-api.com. For a number on your own SIP trunk, set your carrier to send the calls to this URI.
+	SipUri string `json:"sip_uri"`
+
+	// SipUsername The username your carrier uses to sign in to the Stream trunk. Set it at your carrier together with sip_password. It is set only for a number on your own SIP trunk.
+	SipUsername *string `json:"sip_username,omitempty"`
+	TrunkId     string  `json:"trunk_id"`
 }
 
 // AudioSource defines model for AudioSource.
@@ -4946,7 +4968,7 @@ type AuthorizationRequest struct {
 	// Email The email address of the end user. For a connection that a user owns, if the connector sets owner_email, the account that the user signs in with must have this email address.
 	Email *string `json:"email,omitempty"`
 
-	// ReturnUrl The page of your app where the browser goes when the consent ends. The router adds connection_id and status to its query. By default, the browser goes to the dashboard. It must be an absolute https URL. For a native app, use its private-use scheme in reverse domain form, for example com.example.app:/connected.
+	// ReturnUrl The page of your app where the browser goes when the consent ends. The router adds connection_id and status to its query. By default, the browser goes to the dashboard. It must be an absolute https URL. For a native app, use its private-use scheme in reverse domain form, for example com.example.app:/connected. It needs no entry in allowed_return_urls of the app policy.
 	ReturnUrl *string `json:"return_url,omitempty"`
 }
 
@@ -5584,7 +5606,7 @@ type ChannelLimits struct {
 	// Concurrent How many at once, for a calling channel.
 	Concurrent *int64 `json:"concurrent,omitempty"`
 
-	// Countries The destination countries allowed, as ISO 3166-1 alpha-2 codes. Absent or empty allows any; in overrides, a non-empty list replaces the tier's.
+	// Countries The destination countries allowed, as ISO 3166-1 alpha-2 codes. Absent or empty allows any; in overrides, a non-empty list replaces the tier's. A call transferred to a SIP address is not checked against it, since a SIP address has no country.
 	Countries *[]string `json:"countries,omitempty"`
 
 	// PerDay How many a UTC day: messages, or minutes for a calling channel.
@@ -5775,6 +5797,19 @@ type CommandReceipt struct {
 	UserMessageId string `json:"user_message_id"`
 }
 
+// ConfirmConsentCommand Confirms a consent whose browser went back to the return_url with the status awaiting_confirmation. Only the user of the session can confirm it.
+type ConfirmConsentCommand struct {
+	// AuthorizationId The authorization_id in the query of the return_url.
+	AuthorizationId string `json:"authorization_id"`
+
+	// ConfirmationCode The confirmation_code in the query of the return_url.
+	ConfirmationCode string                    `json:"confirmation_code"`
+	Type             ConfirmConsentCommandType `json:"type"`
+}
+
+// ConfirmConsentCommandType defines model for ConfirmConsentCommand.Type.
+type ConfirmConsentCommandType string
+
 // ConnectChannelRequest The credentials of a phone line of the app.
 type ConnectChannelRequest struct {
 	// AccountId The ID of the line at the provider. For whatsapp, it must be set to the phone number ID from Meta.
@@ -5931,7 +5966,7 @@ type ConnectionLastValidation struct {
 	// Error The reason for the status, for a person to read. The router removes the credential from the text and cuts the text at 1 KiB. The router does not change other text from the provider.
 	Error *string `json:"error,omitempty"`
 
-	// Status The result of a validate. With connected, the credential works and the router listed the tools. With pending, the connection has no credentials. With needs_reauthorization, the provider does not accept the credential: connect the connection again. If the code is connector_credential_rejected, save the credentials again. With needs_scopes, the grant does not have all the scopes that the tools need: missing_scopes has them. With needs_reapproval, the provider changed the schema of a pinned tool, and sessions do not use the tool until you approve it again: changed_tools has the tools. With failed, the router could not list the tools, or the provider refused a consent (code connector_consent_refused): error has the reason.
+	// Status The result of a validate. With connected, the credential works and the router listed the tools. With pending, the connection has no credentials. With needs_reauthorization, the provider does not accept the credential: connect the connection again. If the code is connector_credential_rejected, save the credentials again. With needs_scopes, the grant does not have all the scopes that the tools need: missing_scopes has them. With needs_reapproval, the provider changed the schema of a pinned tool, and sessions do not use the tool until you approve it again: changed_tools has the tools. A tool of a built-in connector that Stream approved at its new schema is not one of them. With failed, the router could not list the tools, or the provider refused a consent (code connector_consent_refused): error has the reason.
 	Status ConnectionValidationStatus `json:"status"`
 }
 
@@ -6004,10 +6039,10 @@ type ConnectionTool struct {
 	// NeedsScopes The scopes that the connector declares for a call of the tool.
 	NeedsScopes *[]string `json:"needs_scopes,omitempty"`
 
-	// ReadOnly If true, the tool only reads data: on the latest revision of the connector for MCP tools, and on both the connection's revision (at this digest) and the latest revision for HTTP tools. Beside a sensitive connector, an agent config accepts such a tool without require_approval by name for MCP, or at the latest revision's schema_digest for HTTP.
+	// ReadOnly If true, the tool only reads data on the latest revision of the connector. For an HTTP tool, it also only reads on the connection's revision at this digest. For an MCP tool, it also only reads on the connection's revision if a later revision changes fields that the connection uses. Beside a sensitive connector, an agent config accepts such a tool without require_approval by name for MCP, or at the latest revision's schema_digest for HTTP.
 	ReadOnly bool `json:"read_only"`
 
-	// SchemaDigest The SHA-256 digest of the tool definition. If an agent config grants the tool without a schema_digest, a session pins the tool at this digest. If the digest changes, sessions do not use the tool until you approve it again.
+	// SchemaDigest The SHA-256 digest of the tool definition. If an agent config grants the tool without a schema_digest, a session pins the tool at this digest. If the digest changes, sessions do not use the tool until you approve it again. For a tool of a built-in connector, Stream may have approved the new definition already. Then sessions keep using the tool and you do not approve it. If the description holds a value of the connection, such as the id of the signed-in user, Stream approves the digest with that value replaced, so the approved digest is not this one: a session that leaves the tool out logs it as masked_digests. A digest that an agent config sets is not covered by Stream's approval: save the config again with the new digest.
 	SchemaDigest string `json:"schema_digest"`
 }
 
@@ -6048,7 +6083,7 @@ type ConnectionUse struct {
 
 // ConnectionValidation The result of a validate of a connection. The router asks the provider for the tools with the credential of the connection.
 type ConnectionValidation struct {
-	// ChangedTools The names of the pinned tools whose schema at the provider changed, sorted. It is present only with needs_reapproval. The name (instructions) means that the MCP server of a custom connector changed its instructions.
+	// ChangedTools The names of the pinned tools whose schema at the provider changed, sorted. A tool of a built-in connector that Stream approved at its new schema is not in the list. It is present only with needs_reapproval. The name (instructions) means that the MCP server of a custom connector changed its instructions.
 	ChangedTools *[]string `json:"changed_tools,omitempty"`
 
 	// CheckedAt The time when the router listed the tools. It is absent if the validate did not list the tools.
@@ -6064,7 +6099,7 @@ type ConnectionValidation struct {
 	// MissingScopes The scopes that the checked tools need and that the grant does not have, sorted. Only with needs_scopes.
 	MissingScopes *[]string `json:"missing_scopes,omitempty"`
 
-	// Status The result of a validate. With connected, the credential works and the router listed the tools. With pending, the connection has no credentials. With needs_reauthorization, the provider does not accept the credential: connect the connection again. If the code is connector_credential_rejected, save the credentials again. With needs_scopes, the grant does not have all the scopes that the tools need: missing_scopes has them. With needs_reapproval, the provider changed the schema of a pinned tool, and sessions do not use the tool until you approve it again: changed_tools has the tools. With failed, the router could not list the tools, or the provider refused a consent (code connector_consent_refused): error has the reason.
+	// Status The result of a validate. With connected, the credential works and the router listed the tools. With pending, the connection has no credentials. With needs_reauthorization, the provider does not accept the credential: connect the connection again. If the code is connector_credential_rejected, save the credentials again. With needs_scopes, the grant does not have all the scopes that the tools need: missing_scopes has them. With needs_reapproval, the provider changed the schema of a pinned tool, and sessions do not use the tool until you approve it again: changed_tools has the tools. A tool of a built-in connector that Stream approved at its new schema is not one of them. With failed, the router could not list the tools, or the provider refused a consent (code connector_consent_refused): error has the reason.
 	Status ConnectionValidationStatus `json:"status"`
 
 	// ToolsDigest The digest of the tool list in GET .../tools. It is absent if the validate did not list the tools.
@@ -6077,7 +6112,7 @@ type ConnectionValidationRequest struct {
 	Tools *[]string `json:"tools,omitempty"`
 }
 
-// ConnectionValidationStatus The result of a validate. With connected, the credential works and the router listed the tools. With pending, the connection has no credentials. With needs_reauthorization, the provider does not accept the credential: connect the connection again. If the code is connector_credential_rejected, save the credentials again. With needs_scopes, the grant does not have all the scopes that the tools need: missing_scopes has them. With needs_reapproval, the provider changed the schema of a pinned tool, and sessions do not use the tool until you approve it again: changed_tools has the tools. With failed, the router could not list the tools, or the provider refused a consent (code connector_consent_refused): error has the reason.
+// ConnectionValidationStatus The result of a validate. With connected, the credential works and the router listed the tools. With pending, the connection has no credentials. With needs_reauthorization, the provider does not accept the credential: connect the connection again. If the code is connector_credential_rejected, save the credentials again. With needs_scopes, the grant does not have all the scopes that the tools need: missing_scopes has them. With needs_reapproval, the provider changed the schema of a pinned tool, and sessions do not use the tool until you approve it again: changed_tools has the tools. A tool of a built-in connector that Stream approved at its new schema is not one of them. With failed, the router could not list the tools, or the provider refused a consent (code connector_consent_refused): error has the reason.
 type ConnectionValidationStatus string
 
 // Connector A provider that agents can reach through a connection. It is a built-in connector or one of your custom connectors.
@@ -6130,7 +6165,7 @@ type Connector struct {
 	// Revision The revision of the connector. A new connection uses the latest revision.
 	Revision *int64 `json:"revision,omitempty"`
 
-	// RevokeOnDelete If true, the router revokes the grant at the provider when it deletes a connection. It is present only for a custom connector.
+	// RevokeOnDelete If true, the router revokes an OAuth grant at the provider when you delete a connection, user, or your OAuth client, or run a forced connector delete. It also revokes the grant when a consent ends with account_mismatch. After an OAuth reconnect or PUT /v1/agents/connections/{id}/credentials, the router revokes the old grant if neither the access nor refresh token is reused. It is present only for a custom connector.
 	RevokeOnDelete *bool `json:"revoke_on_delete,omitempty"`
 
 	// Sandbox Access to the API of the provider from the sandbox of an agent, with the credential of a connection.
@@ -6532,7 +6567,7 @@ type ConnectorToolGrant struct {
 	// Name The name of the tool in the connector.
 	Name string `json:"name"`
 
-	// SchemaDigest The SHA-256 of the name, description and input schema of the tool. If the schema changes, the agent no longer gets the tool. You must set it in a fixed binding. In a session binding, by default, the first session of each connection pins the current digest.
+	// SchemaDigest The SHA-256 of the name, description and input schema of the tool. If the schema changes, the agent no longer gets the tool. Save the config again with the new digest. Stream's approval of a new schema does not give the tool back while you set the digest here. You must set it in a fixed binding. In a session binding, by default, the first session of each connection pins the current digest.
 	SchemaDigest *string `json:"schema_digest,omitempty"`
 }
 
@@ -6883,7 +6918,7 @@ type CreateSessionRequest struct {
 	// ResumeHistory How the router gives a conversation back to the model when a session continues it.
 	ResumeHistory *ResumeHistory `json:"resume_history,omitempty"`
 
-	// ReturnUrl The page of your app that the browser returns to after a login or a consent that the chat requires. The browser gets connection_id and status in the query. By default, the browser goes back to the dashboard. The URL must follow the rules of return_url of createAuthorization.
+	// ReturnUrl The page of your app that the browser returns to after a login or a consent that the chat requires. The browser gets connection_id and status in the query. If the app policy sets require_consent_confirmation, the status for a native app scheme or a loopback http URL can be awaiting_confirmation. By default, the browser goes back to the dashboard. The URL must follow the rules of return_url of createAuthorization. A return_url from a client device must also match an entry in allowed_return_urls of the app policy. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks.
 	ReturnUrl *string `json:"return_url,omitempty"`
 
 	// Search The model for web search, or none for no search tool. Only a server-side caller can set it. By default, the session uses the search of the agent config, or search-fast if there is no config.
@@ -7024,7 +7059,7 @@ type CustomConnectorRequest struct {
 	Client      *ConnectorClient `json:"client,omitempty"`
 	Description *string          `json:"description,omitempty"`
 
-	// Endpoint The URL of the MCP server, over Streamable HTTP. It must be a public https URL with no userinfo, query or fragment. You cannot set both endpoint and http.
+	// Endpoint The URL of the MCP server, over Streamable HTTP. It must be a public https URL with no userinfo, query or fragment. You must set it for a new MCP connector. If you set neither endpoint nor http in an update of an MCP connector, the stored URL does not change. The router does not show it after it stores it. You cannot set both endpoint and http.
 	Endpoint *string `json:"endpoint,omitempty"`
 
 	// Http An HTTP API that a custom connector calls, and its tools for agents.
@@ -7043,16 +7078,16 @@ type CustomConnectorRequest struct {
 	// RateLimitPer The connections that pause together after the provider answers 429. With app, all connections of the app pause. With tenant, all connections with the same first identity claim pause. With user, all connections to the same account pause. Without identity, tenant and user pause only the connection that got the 429.
 	RateLimitPer *ConnectorRateLimitScope `json:"rate_limit_per,omitempty"`
 
-	// ReadOnly If true, each tool of the MCP server only reads. Set it for a sensitive connector whose tools never write, so that an agent config can grant them. The router trusts each tool that the server lists, now and later. Set it only for a server that you control. You can set it only with endpoint. By default, the tools of the connector can write.
+	// ReadOnly If true, each tool of the MCP server only reads. Set it for a sensitive connector whose tools never write, so that an agent config can grant them. The router trusts each tool that the server lists, now and later. Set it only for a server that you control. You can set read_only only for an MCP connector. Set it with endpoint, or without endpoint in an update that keeps the stored endpoint. For an http connector, set read_only on each tool in http.tools that only reads. You cannot set both read_only and read_only_tools. By default, the tools of the connector can write.
 	ReadOnly *bool `json:"read_only,omitempty"`
 
-	// ReadOnlyTools The names of the tools of the MCP server that only read, for a server that also has tools that write. You can set it only with endpoint, and not with read_only.
+	// ReadOnlyTools The names of the tools of the MCP server that only read, for a server that also has tools that write. You can set read_only_tools only for an MCP connector. Set it with endpoint, or without endpoint in an update that keeps the stored endpoint. For an http connector, set read_only on each tool in http.tools that only reads. You cannot set both read_only and read_only_tools.
 	ReadOnlyTools *[]string `json:"read_only_tools,omitempty"`
 
 	// RefreshTtlSeconds The lifetime of a refresh token, in seconds, from each time the provider issues one. It needs oauth2_code in schemes. By default, a connection does not know when its refresh token expires.
 	RefreshTtlSeconds *int64 `json:"refresh_ttl_seconds,omitempty"`
 
-	// RevokeOnDelete If true, the router revokes the grant at the revocation_endpoint of the provider (RFC 8414) when it deletes a connection. It does the same when it deletes the user of the connection, the OAuth client of the app or the connector. It needs oauth2_code in schemes.
+	// RevokeOnDelete If true, the router revokes an OAuth grant at the provider's revocation_endpoint (RFC 8414). Revocation runs when you delete a connection, user, or your OAuth client, or run a forced connector delete. It also runs when a consent ends with account_mismatch. After an OAuth reconnect or PUT /v1/agents/connections/{id}/credentials, the router revokes the old grant if neither the access nor refresh token is reused. If you set revoke_on_delete to true, schemes must include oauth2_code. By default, the router does not revoke grants.
 	RevokeOnDelete *bool `json:"revoke_on_delete,omitempty"`
 
 	// Schemes The auth schemes that a connection can use. Each scheme must be available on this deployment. The schemes must be unique. A custom connector cannot use oauth2_client_credentials. An http custom connector cannot use oauth2_code. If you set oauth2_code, client.registration must not be empty.
@@ -7905,6 +7940,18 @@ type InvocationArgumentType string
 // InvocationErrorType The failure type of a connector tool call. With customer_auth, the provider refused the credential of the connection, or the connection had no credential: connect the account again. With external_server, the provider answered with a failure, or the router could not reach the provider. With client_timeout, the router stopped the call before the provider answered: the HTTP client of the connection timed out, or the turn was interrupted before the router sent the call. With outcome_unknown, the router sent the call, and the timeout of the binding or an interrupted turn stopped it. The provider possibly did the action. With denied, the router refused the call before it sent anything.
 type InvocationErrorType string
 
+// KeypadSettings defines model for KeypadSettings.
+type KeypadSettings struct {
+	// Enabled If true, the agent hears the keys that a person on the phone presses. Defaults to false.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// EndKey The key that sends the keys pressed before it to the agent. Available values: "#", "*", "". The value "" means that only wait_ms sends them. Defaults to "#".
+	EndKey *string `json:"end_key,omitempty"`
+
+	// WaitMs How long to wait, in milliseconds, after the last key. When the time has passed, the agent gets the keys pressed so far. Defaults to 2000.
+	WaitMs *int64 `json:"wait_ms,omitempty"`
+}
+
 // KnowledgeDocument defines model for KnowledgeDocument.
 type KnowledgeDocument struct {
 	// Source The name of the document, for example a file path. If the knowledge base has a document with the same source, the new text replaces it. It must not be empty or only spaces.
@@ -8309,13 +8356,19 @@ type LimitWindow struct {
 
 // Limits defines model for Limits.
 type Limits struct {
+	// AllowedModels Models that organizations on this tier can route to, as provider/model. All models are allowed by default.
+	AllowedModels *[]string `json:"allowed_models,omitempty"`
+
 	// Channels Limits on each messaging and calling channel, by channel name (sms, whatsapp, rcs, imessage, voice, ...).
 	Channels *map[string]ChannelLimits `json:"channels,omitempty"`
 
 	// LowBalanceMicros The balance, in micros, under which the organization is warned.
-	LowBalanceMicros *int64          `json:"low_balance_micros,omitempty"`
-	Sandbox          *SandboxLimits  `json:"sandbox,omitempty"`
-	SpendHardLimit   *SpendHardLimit `json:"spend_hard_limit,omitempty"`
+	LowBalanceMicros *int64 `json:"low_balance_micros,omitempty"`
+
+	// MaxRequestCostMicros Maximum estimated cost of one request, in millionths of a dollar. The value 0 means no limit.
+	MaxRequestCostMicros *int64          `json:"max_request_cost_micros,omitempty"`
+	Sandbox              *SandboxLimits  `json:"sandbox,omitempty"`
+	SpendHardLimit       *SpendHardLimit `json:"spend_hard_limit,omitempty"`
 }
 
 // LinkChannelRequest defines model for LinkChannelRequest.
@@ -8872,7 +8925,7 @@ type PlaceCallRequest struct {
 	// Custom Custom data for the Stream call. The agent in the call can read it. It must not have the key phone_number. If the call of the session has no custom data, for example a call that an agent made, the call gets this custom data.
 	Custom *map[string]string `json:"custom,omitempty"`
 
-	// DetectVoicemail If true, the vendor of the number reports whether an answering machine answers the call. For a machine, the agent does the action in the phone.voicemail field of the session. A vendor that cannot detect machines ignores it.
+	// DetectVoicemail If true, the vendor of the number reports whether an answering machine answers the call. For a machine, the agent does the action in the phone.voicemail field of the session. A vendor that cannot detect machines ignores it. For such a vendor and for your own SIP trunk, the router decides from the first words on the call whether a machine answers. The router does this only if the session sets phone.voicemail and phone.vendor_call_id.
 	DetectVoicemail *bool `json:"detect_voicemail,omitempty"`
 
 	// From One of your phone numbers. The person sees this number.
@@ -8906,12 +8959,17 @@ type PlacedCall struct {
 	VendorCallId string  `json:"vendor_call_id"`
 }
 
-// Policy The policy of an organization or an app: data handling, prompt injection, allowed models and usage labels. If you do not set a field, the policy has no value for it, and the value of the other level applies.
+// Policy The policy of an organization or an app: data handling, prompt injection, allowed models and usage labels. If you do not set a field, the policy has no value for it, and the value of the other level applies. The exception is allowed_return_urls, which only the app policy has.
 type Policy struct {
 	// AllowedModels The models that the router can route requests to, as provider/model, in all modalities. Each model must be available on this deployment or be a custom model. By default, all models are allowed. With an empty list, no model is allowed. The router refuses a request if all of its models are outside the list. A failover never uses such a model.
 	//
 	// Example: ["deepseek/DeepSeek-V4-Flash-0731"]
 	AllowedModels *[]string `json:"allowed_models,omitempty"`
+
+	// AllowedReturnUrls The return URLs that a client device of the app can send as return_url when it creates a session. A return_url from a client device must match one entry, so with no entry a device cannot set one. A return_url from your backend needs no entry. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks. An entry matches a URL with the same scheme, host, port and path, and the router ignores the query of the URL. An entry that ends in /* also matches each path under it, for example https://app.example/connected/*. An http loopback entry with no port matches each port. An entry must not have a query. Set this list only in the app policy.
+	//
+	// Example: ["https://app.example/connected","com.example.app:/connected"]
+	AllowedReturnUrls *[]string `json:"allowed_return_urls,omitempty"`
 
 	// BalanceWarningMicros The balance warning threshold of the organization, in millionths of a dollar. At or below it, each response to a backend has the header X-Stream-Balance-Warning: low. The stream event destinations of the organization get one account.balance_low event. It overrides the threshold of the tier and the threshold that Stream set for the organization. By default, one of those applies. You can set it only in the organization policy.
 	//
@@ -8933,6 +8991,9 @@ type Policy struct {
 
 	// Quota The maximum use of one end user in a UTC day. For each value, the first level with a value applies: the user policy (/v1/policies/users/{user_id}), the app policy, the organization policy, then the default of the router. A quota in a policy counts only by user, and counts all use of the user: from their devices and from the app backend for the user. The default of the router counts only the requests of devices. It also counts by device IP address, and an IPv6 address by its /64. In a session that the app backend opened, a turn counts toward the quota of its sender, on the UTC day of the turn. A request over the quota gets a 429 rate_limited with Retry-After, and its message gives the quota. A counted request has the headers X-Quota-Limit, X-Quota-Remaining and X-Quota-Reset.
 	Quota *Quota `json:"quota,omitempty"`
+
+	// RequireConsentConfirmation If true, a consent that a session starts with a return_url of a native app scheme or a loopback http URL connects only after the user of the session confirms it. The browser goes back to return_url with status awaiting_confirmation, authorization_id and confirmation_code, and the client of the session sends them in a confirm_consent frame on the events socket of the session (/v1/agents/sessions/{id}/events). Set it only in the app policy.
+	RequireConsentConfirmation *bool `json:"require_consent_confirmation,omitempty"`
 
 	// RequireOwnStreamApp If true, the router never writes the data of the app to the Stream app of the router in app mode, also when the app has no registered Stream app of its own. The app can only read the data that it wrote there before. A true value in the organization policy or the app policy applies to the app. In the organization policy, only the operator of the router can change it. If you do not set it in an update of the organization policy, the stored value does not change.
 	RequireOwnStreamApp *bool `json:"require_own_stream_app,omitempty"`
@@ -9004,13 +9065,7 @@ type Price struct {
 	// Byok If true, the entry is for work with the customer's own key, which the vendor bills to the customer. Only a BYOK entry prices this work, and a BYOK entry prices no other work.
 	Byok *bool `json:"byok,omitempty"`
 
-	// Change The price change that set the price. For an entry in force, it is the price_version of each usage row that it prices. It is absent for a model that the deployment runs itself and that no price change prices.
-	Change *string `json:"change,omitempty"`
-
-	// Description It is present only in upcoming. The reason for the price change.
-	Description *string `json:"description,omitempty"`
-
-	// EffectiveAt The time when the price took effect or takes effect. It is absent if no price change set it.
+	// EffectiveAt The time when the price took effect. It is absent if no price change set it.
 	EffectiveAt *time.Time `json:"effective_at,omitempty"`
 
 	// Free If true, the work is free.
@@ -9038,9 +9093,6 @@ type Price struct {
 
 	// When The item attributes of the entry, for example {"service_tier": "flex"}. If it is absent, the entry is the default entry of the item.
 	When *map[string]string `json:"when,omitempty"`
-
-	// Withdrawn It is present only in upcoming. If true, the router stops pricing the item from effective_at.
-	Withdrawn *bool `json:"withdrawn,omitempty"`
 }
 
 // PriceChange defines model for PriceChange.
@@ -9344,9 +9396,6 @@ type Prices struct {
 
 	// Entries All items with a price now, by modality, provider, model and region. The BYOK price of an item comes after its price without BYOK.
 	Entries []Price `json:"entries"`
-
-	// Upcoming The prices from the price changes after at, soonest first.
-	Upcoming []Price `json:"upcoming"`
 }
 
 // PromptCacheTtl The time that the provider stores the tools and instructions of the agent in its cache, if the provider lets a request set it. Use 1h for an agent with a long shared prefix and turns that are minutes apart. Cache writes cost more with 1h. The router meters these writes as cache_write_1h_input_tokens.
@@ -10361,7 +10410,7 @@ type SessionPhone struct {
 	// Vendor The vendor that carries the outbound call.
 	Vendor *string `json:"vendor,omitempty"`
 
-	// VendorCallId The ID of the outbound call at the vendor, for a call that the agent placed. Without it, the agent cannot press keys.
+	// VendorCallId The ID of the outbound call at the vendor, for a call that the agent placed. Set it so that the agent can press keys and the router can detect an answering machine from the first words on the call.
 	VendorCallId *string `json:"vendor_call_id,omitempty"`
 
 	// Voicemail The action of the agent when an answering machine answers.
@@ -10718,6 +10767,21 @@ type SimulationRunMode string
 
 // SimulationRunState The state of the run. With running, the run is in progress. With passed, all conversations passed. With failed, all conversations have a ruling. At least one conversation did not pass. With cancelled, the run stopped before all conversations had a ruling. With errored, at least one conversation has no ruling because of an error.
 type SimulationRunState string
+
+// SipTransferDestination defines model for SipTransferDestination.
+type SipTransferDestination struct {
+	// Name The name of the destination for the agent, for example Support.
+	Name string `json:"name"`
+
+	// SipUri The SIP address of the destination, for example sips:queue@pbx.example.com. Use sips: for TLS. The host must be a name, not an IP address. Only a call on a Telnyx or Twilio number can transfer to it.
+	SipUri string `json:"sip_uri"`
+
+	// Warm If true, the agent tells the person who answers about the caller before it connects the call.
+	Warm *bool `json:"warm,omitempty"`
+
+	// When The condition for the agent to transfer the call to this destination, in plain words.
+	When *string `json:"when,omitempty"`
+}
 
 // SipTrunk defines model for SipTrunk.
 type SipTrunk struct {
@@ -11179,7 +11243,7 @@ type SyncAgentRequest struct {
 	// BaseChange The last_change from GET /v1/agents/configs/{id}/changes. The sync does not fail with unsynced_changes for this change or for older changes.
 	BaseChange *string `json:"base_change,omitempty"`
 
-	// Calls The tools of an agent on a phone call: end the call, press keys and transfer. A tool that you set replaces all stored settings of that tool.
+	// Calls The tools of an agent on a phone call: end the call, press keys, hear keys and transfer. A tool that you set replaces all stored settings of that tool, except that a transfer sent without sip_destinations keeps the stored SIP destinations.
 	Calls *AgentCalls `json:"calls,omitempty"`
 
 	// Channels The phone lines of the agent, in addition to its Stream Chat channel. Only one agent config can use a number.
@@ -11813,7 +11877,7 @@ type TransferCallRequest struct {
 	SessionId string             `json:"session_id"`
 	Tags      *map[string]string `json:"tags,omitempty"`
 
-	// To The phone number of the person to add to the call.
+	// To The phone number of the person to add to the call. To transfer to a SIP address, set it as sip_uri in a SIP destination of the agent config.
 	To string `json:"to"`
 }
 
@@ -11834,11 +11898,14 @@ type TransferDestination struct {
 
 // TransferSettings defines model for TransferSettings.
 type TransferSettings struct {
-	// Destinations The numbers that the agent can transfer the call to, each with a name. The names must be unique. The router compares them without letter case and without spaces at the start and the end.
+	// Destinations The numbers that the agent can transfer the call to, each with a name. The names must be unique, also among sip_destinations. The router compares them without letter case and without spaces at the start and the end.
 	Destinations *[]TransferDestination `json:"destinations,omitempty"`
 
 	// Enabled If true, the agent gets the tool. Defaults to true.
 	Enabled *bool `json:"enabled,omitempty"`
+
+	// SipDestinations The SIP addresses that the agent can transfer the call to, each with a name. The names must be unique, also among destinations. If you do not set it in an update, the stored SIP destinations do not change.
+	SipDestinations *[]SipTransferDestination `json:"sip_destinations,omitempty"`
 }
 
 // TtsOptions Options for a text-to-speech voice. If you set an option that only some models support, the router selects only a model that supports it.
@@ -14821,7 +14888,7 @@ type ClientInterface interface {
 
 	// CreateAuthorizationWithBody Start a consent
 	//
-	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. If the latest revision no longer takes the auth_scheme of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14830,7 +14897,7 @@ type ClientInterface interface {
 
 	// CreateAuthorization Start a consent
 	//
-	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. If the latest revision no longer takes the auth_scheme of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14939,7 +15006,7 @@ type ClientInterface interface {
 
 	// ApproveConnectionToolsWithBody Approve the tools of a connection again
 	//
-	// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant.
+	// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant. For a built-in connector, Stream can approve a new schema of a tool itself. Then sessions use the tool and you do not need this operation. That approval does not apply to a schema_digest that an agent config grants.
 	//
 	// Each tool must be in the list of GET .../tools, with the schema_digest of that list. If a tool is not in the list, the response is a 400. If a schema_digest is different, the response is a 409. If a pin or the grant changes during the approval, the response is a 409. If the router refuses the approval, it approves no tools. The next session uses the approved tools. last_validation does not change until the next validate. The router records one tool_reapproved audit row with the tools and their digests. To change a schema_digest that an agent config grants, update the agent config.
 	//
@@ -14952,7 +15019,7 @@ type ClientInterface interface {
 
 	// ApproveConnectionTools Approve the tools of a connection again
 	//
-	// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant.
+	// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant. For a built-in connector, Stream can approve a new schema of a tool itself. Then sessions use the tool and you do not need this operation. That approval does not apply to a schema_digest that an agent config grants.
 	//
 	// Each tool must be in the list of GET .../tools, with the schema_digest of that list. If a tool is not in the list, the response is a 400. If a schema_digest is different, the response is a 409. If a pin or the grant changes during the approval, the response is a 409. If the router refuses the approval, it approves no tools. The next session uses the approved tools. last_validation does not change until the next validate. The router records one tool_reapproved audit row with the tools and their digests. To change a schema_digest that an agent config grants, update the agent config.
 	//
@@ -14965,7 +15032,7 @@ type ClientInterface interface {
 
 	// ValidateConnectionWithBody Validate a connection
 	//
-	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A tool of a built-in connector that Stream approved at the schema listed now is no change: a session that pinned the tool uses it, and it is not in changed_tools. Stream approves a description that holds a value of the connection, such as the id of the signed-in user, with that value replaced, so GET .../tools can show another digest than the one Stream approved. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14974,7 +15041,7 @@ type ClientInterface interface {
 
 	// ValidateConnection Validate a connection
 	//
-	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A tool of a built-in connector that Stream approved at the schema listed now is no change: a session that pinned the tool uses it, and it is not in changed_tools. Stream approves a description that holds a value of the connection, such as the id of the signed-in user, with that value replaced, so GET .../tools can show another digest than the one Stream approved. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15005,6 +15072,8 @@ type ClientInterface interface {
 	//
 	// If the MCP endpoint is new, in a first revision or a changed one, the router tries it first. The router opens an MCP session with it, with no credential. If the server does not answer as an MCP server, the response is a 400, and the router stores nothing. The router accepts a server that answers 401 or 403. If the server does not answer in time, refuses or closes the connection, or answers 429, 500, 502, 503 or 504, the response is a 503 unavailable. The same request can succeed later.
 	//
+	// An update of an MCP connector that sets neither endpoint nor http keeps the stored endpoint, and the router does not try it again. If another request changes the connector to another definition, or deletes it, after the router reads the stored endpoint, the response is a 409 conflict, and the router stores nothing. Get the connector and send the update again.
+	//
 	// A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type.
@@ -15022,6 +15091,8 @@ type ClientInterface interface {
 	//
 	// If the MCP endpoint is new, in a first revision or a changed one, the router tries it first. The router opens an MCP session with it, with no credential. If the server does not answer as an MCP server, the response is a 400, and the router stores nothing. The router accepts a server that answers 401 or 403. If the server does not answer in time, refuses or closes the connection, or answers 429, 500, 502, 503 or 504, the response is a 503 unavailable. The same request can succeed later.
 	//
+	// An update of an MCP connector that sets neither endpoint nor http keeps the stored endpoint, and the router does not try it again. If another request changes the connector to another definition, or deletes it, after the router reads the stored endpoint, the response is a 409 conflict, and the router stores nothing. Get the connector and send the update again.
+	//
 	// A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type.
@@ -15038,7 +15109,7 @@ type ClientInterface interface {
 
 	// FinishConnectorConsent Finish a consent
 	//
-	// The redirect URI of the router, where the provider sends the browser back. The state must identify an open consent, and the browser must have the cookie from the handoff. The router uses each consent one time. Then the router exchanges the code and sends the browser to the return_url of the consent, or to the dashboard if the consent has no return_url. The router adds connection_id and status to the query. Available statuses: "connected", "denied", "failed", "account_mismatch". With account_mismatch, the provider account is not the account of the connection, and the router stores no new credential. For a connector that checks the email of the owner, the first consent of a user-owned connection also ends with account_mismatch if the email of the provider account is not the email of the user who owns the connection, or if the provider did not verify it. It has no authentication. The provider sends the browser to it.
+	// The redirect URI of the router, where the provider sends the browser back. The state must identify an open consent, and the browser must have the cookie from the handoff. The router uses each consent one time. Then the router exchanges the code and sends the browser to the return_url of the consent, or to the dashboard if the consent has no return_url. The router adds connection_id and status to the query. Available statuses: "connected", "denied", "failed", "account_mismatch", "awaiting_confirmation". With awaiting_confirmation, the router has not stored the grant yet: the query also has authorization_id and confirmation_code, which the client of the session sends in a confirm_consent frame (require_consent_confirmation in the app policy). With account_mismatch, the provider account is not the account of the connection, and the router stores no new credential. For a connector that checks the email of the owner, the first consent of a user-owned connection also ends with account_mismatch if the email of the provider account is not the email of the user who owns the connection, or if the provider did not verify it. It has no authentication. The provider sends the browser to it.
 	//
 	// Corresponds with GET /v1/agents/connectors/oauth/callback (the `FinishConnectorConsent` operationId).
 	FinishConnectorConsent(ctx context.Context, params *FinishConnectorConsentParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -15062,6 +15133,8 @@ type ClientInterface interface {
 	// Deletes a custom connector of the app, with all its revisions and the OAuth client of the app for it. You cannot delete a built-in connector: the response is a 404. If a connection exists for the connector, or an agent config binds it, the response is a 409 that lists them, unless force is true.
 	//
 	// With force, the router deletes the connections of the connector as a forced delete of a connection does, and drops their credentials at once. The bindings do not change. Before the delete, bound_by in a get of the connector lists them. With revoke_on_delete, a forced delete first revokes the grant of each connection at the provider. Each forced delete first reads the grants to revoke. If that read fails, nothing changes and the response is a 500, also when no revision sets revoke_on_delete. If the router cannot read all grants in time, nothing changes and the response is a 503. Then send the request again. If the router cannot read the tokens of a connection, the response is a 500. Then delete that connection first, and then the connector. That delete revokes nothing, so the grant at the provider does not end. If an agent config binds the connection, delete the connection with force=true.
+	//
+	// Without force, a consent can still hold a grant for its user to confirm after its connection is deleted. If no connection or agent config still uses the connector, the delete revokes that grant first, as a forced delete does, and ends the consent. If the router cannot lock the connector's OAuth client in time, nothing changes and the response is a 503. Then send the request again.
 	//
 	// You can create a connector with the same ID again, from revision 1. A client device cannot call it.
 	//
@@ -15132,7 +15205,7 @@ type ClientInterface interface {
 
 	// DeleteConnectorOAuthClient Delete the OAuth client of a connector
 	//
-	// Deletes your own OAuth client of the connector, with its secrets and its provider app. The connections that the client connected cannot refresh their tokens: connect them again. If the connector manifest sets revoke_on_delete, the router first asks the provider to revoke the grants of these connections. The connections are not deleted. If no OAuth client is set for the connector, the response is a 404. A client device cannot call it.
+	// Deletes your own OAuth client of the connector, with its secrets and its provider app. The connections that the client connected cannot refresh their tokens: connect them again. If the connector manifest sets revoke_on_delete, the router first asks the provider to revoke the grants of these connections. The connections are not deleted. If waiting for an active consent or reading the connections times out, nothing changes and the response is a 503. Then send the request again. If no OAuth client is set for the connector, the response is a 404. A client device cannot call it.
 	//
 	// Corresponds with DELETE /v1/agents/connectors/{id}/oauth-client (the `DeleteConnectorOAuthClient` operationId).
 	DeleteConnectorOAuthClient(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -15659,7 +15732,7 @@ type ClientInterface interface {
 	//
 	// If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
 	//
-	// The router stores return_url for a new session, a continued session and a fork.
+	// The router stores return_url for a new session, a continued session and a fork. A return_url from a client device must match an entry in allowed_return_urls of the app policy. Otherwise, the response is a 400 validation_failed. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks. A session that your backend opened keeps its return_url when it is continued, and when your backend forks it.
 	//
 	// With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
 	//
@@ -15686,7 +15759,7 @@ type ClientInterface interface {
 	//
 	// If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
 	//
-	// The router stores return_url for a new session, a continued session and a fork.
+	// The router stores return_url for a new session, a continued session and a fork. A return_url from a client device must match an entry in allowed_return_urls of the app policy. Otherwise, the response is a 400 validation_failed. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks. A session that your backend opened keeps its return_url when it is continued, and when your backend forks it.
 	//
 	// With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
 	//
@@ -16509,14 +16582,14 @@ type ClientInterface interface {
 
 	// AnswerProviderAppHandshake Answer the handshake of a provider app
 	//
-	// Answers the check that a provider does on the events URL of a provider app before it sends events, for example the Verify Token check of Meta for the WhatsApp webhook of a customer. Only a connector whose manifest declares channel.handshake answers it. The verify token is the ID of the provider app in the URL. The router still checks each event with the secret of the app. If hub.mode is subscribe, hub.verify_token is the ID of the provider app, and hub.challenge has only digits, the response is the challenge as text/plain. For another connector, a provider app that does not exist, or a deployment without connectors, the response is a 405. It has no authentication. Only the provider calls it.
+	// Answers the check that a provider does on the events URL of a provider app before it sends events, for example the Verify Token check of Meta for the WhatsApp webhook of a customer. Only a connector whose manifest declares channel.handshake answers it. The verify token is the ID of the provider app in the URL. The router still checks each event with the secret of the app. If hub.mode is subscribe, hub.verify_token is the ID of the provider app, and hub.challenge has only digits, the response is the challenge as text/plain. In every other case, for example a query that does not match or a provider app that does not exist, the response is a 405. It has no authentication. Only the provider calls it.
 	//
 	// Corresponds with GET /v1/connectors/events/{connector_id}/{provider_app_id} (the `AnswerProviderAppHandshake` operationId).
 	AnswerProviderAppHandshake(ctx context.Context, connectorId string, providerAppId string, params *AnswerProviderAppHandshakeParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReceiveProviderAppEvent Receive an event of a provider app
 	//
-	// Receives the events that a provider sends for the provider app of one customer, for example to the Request URL of the Slack app of a customer. The router checks each request with the verifier of the connector manifest (channel.verifier) and the signing secret of that app. An event that is signed for another app gets a 401 and changes nothing. The router answers a URL verification with its challenge as text/plain. If an event ends a grant, the connections of the customer to that provider account go to needs_reauthorization, except connections that connected after the event. The router writes each message that an agent answers into the thread channel of its external thread in Stream Chat, and drops a message that the provider sends again. The router also forwards each event to the event destinations of the customer. The body must be 256 KiB or smaller. It has no authentication. Only the provider calls it.
+	// Receives the events that a provider sends for the provider app of one customer, for example to the Request URL of the Slack app of a customer. The router checks each request with the verifier of the connector manifest (channel.verifier) and the signing secret of that app. An event that is signed for another app gets a 401 and changes nothing. If the provider app does not exist, the response is the same 401. The router answers a URL verification with its challenge as text/plain. If an event ends a grant, the connections of the customer to that provider account go to needs_reauthorization, except connections that connected after the event. The router writes each message that an agent answers into the thread channel of its external thread in Stream Chat, and drops a message that the provider sends again. The router also forwards each event to the event destinations of the customer. The body must be 256 KiB or smaller. It has no authentication. Only the provider calls it.
 	//
 	// Corresponds with POST /v1/connectors/events/{connector_id}/{provider_app_id} (the `ReceiveProviderAppEvent` operationId).
 	ReceiveProviderAppEvent(ctx context.Context, connectorId string, providerAppId string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -16813,7 +16886,7 @@ type ClientInterface interface {
 
 	// AttachPhoneNumberWithBody Attach a phone number
 	//
-	// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
+	// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. For a number on your own SIP trunk, you set your carrier to send the calls to sip_uri, with sip_username and sip_password. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16822,7 +16895,7 @@ type ClientInterface interface {
 
 	// AttachPhoneNumber Attach a phone number
 	//
-	// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
+	// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. For a number on your own SIP trunk, you set your carrier to send the calls to sip_uri, with sip_username and sip_password. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -17048,14 +17121,14 @@ type ClientInterface interface {
 
 	// GetAppPolicy Get the app policy
 	//
-	// Gets the policy of the calling app. The organization policy also applies. For data_policy, prompt_injection, prompt_injection_fail_closed, allowed_models, require_own_stream_app and tool_output_retention, the app can make it stricter. The app cannot make it weaker. The tags of the organization override the tags of the app. The quota and resume_history of the app replace those of the organization, for each value that the app sets. A client device cannot call it.
+	// Gets the policy of the calling app. The organization policy also applies. For data_policy, prompt_injection, prompt_injection_fail_closed, allowed_models, require_own_stream_app and tool_output_retention, the app can make it stricter. The app cannot make it weaker. The tags of the organization override the tags of the app. The quota and resume_history of the app replace those of the organization, for each value that the app sets. Only the app policy has allowed_return_urls. A client device cannot call it.
 	//
 	// Corresponds with GET /v1/policies/app (the `GetAppPolicy` operationId).
 	GetAppPolicy(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateAppPolicyWithBody Replace the app policy
 	//
-	// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. A client device cannot call it.
+	// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. The exception is allowed_return_urls: the organization policy has none, so with no entry here a client device cannot set return_url. A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -17064,7 +17137,7 @@ type ClientInterface interface {
 
 	// UpdateAppPolicy Replace the app policy
 	//
-	// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. A client device cannot call it.
+	// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. The exception is allowed_return_urls: the organization policy has none, so with no entry here a client device cannot set return_url. A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -17137,7 +17210,7 @@ type ClientInterface interface {
 
 	// GetPrices Get the price list
 	//
-	// Gets the prices of all items of this router, at the rates that customers pay. The router calculates the X-Stream-Cost-Micros header of each response from these rates. A rate is a price in USD for the number of units in `per` of its meter. The router prices a long prompt fully at the rates of its tier. The router prices each item in its `region`, and work with the customer's own key at its `byok` price, a fee in addition to the bill of the vendor. There is no fallback to the price of another region or of the other `byok` state. The response also has the prices of the scheduled price changes, soonest first, with their reasons and the items that they withdraw. A change on another router shows within 30 seconds. All customers have the same prices. A client device can call it.
+	// Gets the prices of all items of this router, at the rates that customers pay. The router calculates the X-Stream-Cost-Micros header of each response from these rates. A rate is a price in USD for the number of units in `per` of its meter. The router prices a long prompt fully at the rates of its tier. The router prices each item in its `region`, and work with the customer's own key at its `byok` price, a fee in addition to the bill of the vendor. There is no fallback to the price of another region or of the other `byok` state. A change on another router shows within 30 seconds. All customers have the same prices. A client device can call it.
 	//
 	// Corresponds with GET /v1/prices (the `GetPrices` operationId).
 	GetPrices(ctx context.Context, params *GetPricesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -18657,7 +18730,7 @@ func (c *Client) GetConnection(ctx context.Context, id string, reqEditors ...Req
 
 // CreateAuthorizationWithBody Start a consent
 //
-// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. If the latest revision no longer takes the auth_scheme of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18676,7 +18749,7 @@ func (c *Client) CreateAuthorizationWithBody(ctx context.Context, id string, con
 
 // CreateAuthorization Start a consent
 //
-// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. If the latest revision no longer takes the auth_scheme of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18895,7 +18968,7 @@ func (c *Client) ListConnectionTools(ctx context.Context, id string, reqEditors 
 
 // ApproveConnectionToolsWithBody Approve the tools of a connection again
 //
-// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant.
+// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant. For a built-in connector, Stream can approve a new schema of a tool itself. Then sessions use the tool and you do not need this operation. That approval does not apply to a schema_digest that an agent config grants.
 //
 // Each tool must be in the list of GET .../tools, with the schema_digest of that list. If a tool is not in the list, the response is a 400. If a schema_digest is different, the response is a 409. If a pin or the grant changes during the approval, the response is a 409. If the router refuses the approval, it approves no tools. The next session uses the approved tools. last_validation does not change until the next validate. The router records one tool_reapproved audit row with the tools and their digests. To change a schema_digest that an agent config grants, update the agent config.
 //
@@ -18918,7 +18991,7 @@ func (c *Client) ApproveConnectionToolsWithBody(ctx context.Context, id string, 
 
 // ApproveConnectionTools Approve the tools of a connection again
 //
-// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant.
+// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant. For a built-in connector, Stream can approve a new schema of a tool itself. Then sessions use the tool and you do not need this operation. That approval does not apply to a schema_digest that an agent config grants.
 //
 // Each tool must be in the list of GET .../tools, with the schema_digest of that list. If a tool is not in the list, the response is a 400. If a schema_digest is different, the response is a 409. If a pin or the grant changes during the approval, the response is a 409. If the router refuses the approval, it approves no tools. The next session uses the approved tools. last_validation does not change until the next validate. The router records one tool_reapproved audit row with the tools and their digests. To change a schema_digest that an agent config grants, update the agent config.
 //
@@ -18941,7 +19014,7 @@ func (c *Client) ApproveConnectionTools(ctx context.Context, id string, body App
 
 // ValidateConnectionWithBody Validate a connection
 //
-// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A tool of a built-in connector that Stream approved at the schema listed now is no change: a session that pinned the tool uses it, and it is not in changed_tools. Stream approves a description that holds a value of the connection, such as the id of the signed-in user, with that value replaced, so GET .../tools can show another digest than the one Stream approved. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18960,7 +19033,7 @@ func (c *Client) ValidateConnectionWithBody(ctx context.Context, id string, cont
 
 // ValidateConnection Validate a connection
 //
-// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A tool of a built-in connector that Stream approved at the schema listed now is no change: a session that pinned the tool uses it, and it is not in changed_tools. Stream approves a description that holds a value of the connection, such as the id of the signed-in user, with that value replaced, so GET .../tools can show another digest than the one Stream approved. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -19021,6 +19094,8 @@ func (c *Client) ListConnectors(ctx context.Context, params *ListConnectorsParam
 //
 // If the MCP endpoint is new, in a first revision or a changed one, the router tries it first. The router opens an MCP session with it, with no credential. If the server does not answer as an MCP server, the response is a 400, and the router stores nothing. The router accepts a server that answers 401 or 403. If the server does not answer in time, refuses or closes the connection, or answers 429, 500, 502, 503 or 504, the response is a 503 unavailable. The same request can succeed later.
 //
+// An update of an MCP connector that sets neither endpoint nor http keeps the stored endpoint, and the router does not try it again. If another request changes the connector to another definition, or deletes it, after the router reads the stored endpoint, the response is a 409 conflict, and the router stores nothing. Get the connector and send the update again.
+//
 // A client device cannot call it.
 //
 // Takes any type of body and a specified content type.
@@ -19047,6 +19122,8 @@ func (c *Client) CreateConnectorWithBody(ctx context.Context, contentType string
 // If you set sensitive on a connector, the router does not change the agent configs that you saved before. An agent config that breaks the rule of sensitive opens no session.
 //
 // If the MCP endpoint is new, in a first revision or a changed one, the router tries it first. The router opens an MCP session with it, with no credential. If the server does not answer as an MCP server, the response is a 400, and the router stores nothing. The router accepts a server that answers 401 or 403. If the server does not answer in time, refuses or closes the connection, or answers 429, 500, 502, 503 or 504, the response is a 503 unavailable. The same request can succeed later.
+//
+// An update of an MCP connector that sets neither endpoint nor http keeps the stored endpoint, and the router does not try it again. If another request changes the connector to another definition, or deletes it, after the router reads the stored endpoint, the response is a 409 conflict, and the router stores nothing. Get the connector and send the update again.
 //
 // A client device cannot call it.
 //
@@ -19084,7 +19161,7 @@ func (c *Client) ReceiveConnectorEvent(ctx context.Context, connectorId string, 
 
 // FinishConnectorConsent Finish a consent
 //
-// The redirect URI of the router, where the provider sends the browser back. The state must identify an open consent, and the browser must have the cookie from the handoff. The router uses each consent one time. Then the router exchanges the code and sends the browser to the return_url of the consent, or to the dashboard if the consent has no return_url. The router adds connection_id and status to the query. Available statuses: "connected", "denied", "failed", "account_mismatch". With account_mismatch, the provider account is not the account of the connection, and the router stores no new credential. For a connector that checks the email of the owner, the first consent of a user-owned connection also ends with account_mismatch if the email of the provider account is not the email of the user who owns the connection, or if the provider did not verify it. It has no authentication. The provider sends the browser to it.
+// The redirect URI of the router, where the provider sends the browser back. The state must identify an open consent, and the browser must have the cookie from the handoff. The router uses each consent one time. Then the router exchanges the code and sends the browser to the return_url of the consent, or to the dashboard if the consent has no return_url. The router adds connection_id and status to the query. Available statuses: "connected", "denied", "failed", "account_mismatch", "awaiting_confirmation". With awaiting_confirmation, the router has not stored the grant yet: the query also has authorization_id and confirmation_code, which the client of the session sends in a confirm_consent frame (require_consent_confirmation in the app policy). With account_mismatch, the provider account is not the account of the connection, and the router stores no new credential. For a connector that checks the email of the owner, the first consent of a user-owned connection also ends with account_mismatch if the email of the provider account is not the email of the user who owns the connection, or if the provider did not verify it. It has no authentication. The provider sends the browser to it.
 //
 // Corresponds with GET /v1/agents/connectors/oauth/callback (the `FinishConnectorConsent` operationId).
 func (c *Client) FinishConnectorConsent(ctx context.Context, params *FinishConnectorConsentParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -19138,6 +19215,8 @@ func (c *Client) HandOffConnectorLaunch(ctx context.Context, id string, reqEdito
 // Deletes a custom connector of the app, with all its revisions and the OAuth client of the app for it. You cannot delete a built-in connector: the response is a 404. If a connection exists for the connector, or an agent config binds it, the response is a 409 that lists them, unless force is true.
 //
 // With force, the router deletes the connections of the connector as a forced delete of a connection does, and drops their credentials at once. The bindings do not change. Before the delete, bound_by in a get of the connector lists them. With revoke_on_delete, a forced delete first revokes the grant of each connection at the provider. Each forced delete first reads the grants to revoke. If that read fails, nothing changes and the response is a 500, also when no revision sets revoke_on_delete. If the router cannot read all grants in time, nothing changes and the response is a 503. Then send the request again. If the router cannot read the tokens of a connection, the response is a 500. Then delete that connection first, and then the connector. That delete revokes nothing, so the grant at the provider does not end. If an agent config binds the connection, delete the connection with force=true.
+//
+// Without force, a consent can still hold a grant for its user to confirm after its connection is deleted. If no connection or agent config still uses the connector, the delete revokes that grant first, as a forced delete does, and ends the consent. If the router cannot lock the connector's OAuth client in time, nothing changes and the response is a 503. Then send the request again.
 //
 // You can create a connector with the same ID again, from revision 1. A client device cannot call it.
 //
@@ -19278,7 +19357,7 @@ func (c *Client) RotateConnectorEventDestinationSecret(ctx context.Context, id s
 
 // DeleteConnectorOAuthClient Delete the OAuth client of a connector
 //
-// Deletes your own OAuth client of the connector, with its secrets and its provider app. The connections that the client connected cannot refresh their tokens: connect them again. If the connector manifest sets revoke_on_delete, the router first asks the provider to revoke the grants of these connections. The connections are not deleted. If no OAuth client is set for the connector, the response is a 404. A client device cannot call it.
+// Deletes your own OAuth client of the connector, with its secrets and its provider app. The connections that the client connected cannot refresh their tokens: connect them again. If the connector manifest sets revoke_on_delete, the router first asks the provider to revoke the grants of these connections. The connections are not deleted. If waiting for an active consent or reading the connections times out, nothing changes and the response is a 503. Then send the request again. If no OAuth client is set for the connector, the response is a 404. A client device cannot call it.
 //
 // Corresponds with DELETE /v1/agents/connectors/{id}/oauth-client (the `DeleteConnectorOAuthClient` operationId).
 func (c *Client) DeleteConnectorOAuthClient(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -20405,7 +20484,7 @@ func (c *Client) ListScheduledTaskRuns(ctx context.Context, id string, params *L
 //
 // If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
 //
-// The router stores return_url for a new session, a continued session and a fork.
+// The router stores return_url for a new session, a continued session and a fork. A return_url from a client device must match an entry in allowed_return_urls of the app policy. Otherwise, the response is a 400 validation_failed. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks. A session that your backend opened keeps its return_url when it is continued, and when your backend forks it.
 //
 // With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
 //
@@ -20442,7 +20521,7 @@ func (c *Client) CreateSessionWithBody(ctx context.Context, contentType string, 
 //
 // If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
 //
-// The router stores return_url for a new session, a continued session and a fork.
+// The router stores return_url for a new session, a continued session and a fork. A return_url from a client device must match an entry in allowed_return_urls of the app policy. Otherwise, the response is a 400 validation_failed. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks. A session that your backend opened keeps its return_url when it is continued, and when your backend forks it.
 //
 // With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
 //
@@ -22135,7 +22214,7 @@ func (c *Client) Classify(ctx context.Context, body ClassifyJSONRequestBody, req
 
 // AnswerProviderAppHandshake Answer the handshake of a provider app
 //
-// Answers the check that a provider does on the events URL of a provider app before it sends events, for example the Verify Token check of Meta for the WhatsApp webhook of a customer. Only a connector whose manifest declares channel.handshake answers it. The verify token is the ID of the provider app in the URL. The router still checks each event with the secret of the app. If hub.mode is subscribe, hub.verify_token is the ID of the provider app, and hub.challenge has only digits, the response is the challenge as text/plain. For another connector, a provider app that does not exist, or a deployment without connectors, the response is a 405. It has no authentication. Only the provider calls it.
+// Answers the check that a provider does on the events URL of a provider app before it sends events, for example the Verify Token check of Meta for the WhatsApp webhook of a customer. Only a connector whose manifest declares channel.handshake answers it. The verify token is the ID of the provider app in the URL. The router still checks each event with the secret of the app. If hub.mode is subscribe, hub.verify_token is the ID of the provider app, and hub.challenge has only digits, the response is the challenge as text/plain. In every other case, for example a query that does not match or a provider app that does not exist, the response is a 405. It has no authentication. Only the provider calls it.
 //
 // Corresponds with GET /v1/connectors/events/{connector_id}/{provider_app_id} (the `AnswerProviderAppHandshake` operationId).
 func (c *Client) AnswerProviderAppHandshake(ctx context.Context, connectorId string, providerAppId string, params *AnswerProviderAppHandshakeParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -22152,7 +22231,7 @@ func (c *Client) AnswerProviderAppHandshake(ctx context.Context, connectorId str
 
 // ReceiveProviderAppEvent Receive an event of a provider app
 //
-// Receives the events that a provider sends for the provider app of one customer, for example to the Request URL of the Slack app of a customer. The router checks each request with the verifier of the connector manifest (channel.verifier) and the signing secret of that app. An event that is signed for another app gets a 401 and changes nothing. The router answers a URL verification with its challenge as text/plain. If an event ends a grant, the connections of the customer to that provider account go to needs_reauthorization, except connections that connected after the event. The router writes each message that an agent answers into the thread channel of its external thread in Stream Chat, and drops a message that the provider sends again. The router also forwards each event to the event destinations of the customer. The body must be 256 KiB or smaller. It has no authentication. Only the provider calls it.
+// Receives the events that a provider sends for the provider app of one customer, for example to the Request URL of the Slack app of a customer. The router checks each request with the verifier of the connector manifest (channel.verifier) and the signing secret of that app. An event that is signed for another app gets a 401 and changes nothing. If the provider app does not exist, the response is the same 401. The router answers a URL verification with its challenge as text/plain. If an event ends a grant, the connections of the customer to that provider account go to needs_reauthorization, except connections that connected after the event. The router writes each message that an agent answers into the thread channel of its external thread in Stream Chat, and drops a message that the provider sends again. The router also forwards each event to the event destinations of the customer. The body must be 256 KiB or smaller. It has no authentication. Only the provider calls it.
 //
 // Corresponds with POST /v1/connectors/events/{connector_id}/{provider_app_id} (the `ReceiveProviderAppEvent` operationId).
 func (c *Client) ReceiveProviderAppEvent(ctx context.Context, connectorId string, providerAppId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -22799,7 +22878,7 @@ func (c *Client) DetachPhoneNumber(ctx context.Context, e164 string, reqEditors 
 
 // AttachPhoneNumberWithBody Attach a phone number
 //
-// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
+// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. For a number on your own SIP trunk, you set your carrier to send the calls to sip_uri, with sip_username and sip_password. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -22818,7 +22897,7 @@ func (c *Client) AttachPhoneNumberWithBody(ctx context.Context, e164 string, con
 
 // AttachPhoneNumber Attach a phone number
 //
-// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
+// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. For a number on your own SIP trunk, you set your carrier to send the calls to sip_uri, with sip_username and sip_password. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -23324,7 +23403,7 @@ func (c *Client) ListPhoneVendors(ctx context.Context, reqEditors ...RequestEdit
 
 // GetAppPolicy Get the app policy
 //
-// Gets the policy of the calling app. The organization policy also applies. For data_policy, prompt_injection, prompt_injection_fail_closed, allowed_models, require_own_stream_app and tool_output_retention, the app can make it stricter. The app cannot make it weaker. The tags of the organization override the tags of the app. The quota and resume_history of the app replace those of the organization, for each value that the app sets. A client device cannot call it.
+// Gets the policy of the calling app. The organization policy also applies. For data_policy, prompt_injection, prompt_injection_fail_closed, allowed_models, require_own_stream_app and tool_output_retention, the app can make it stricter. The app cannot make it weaker. The tags of the organization override the tags of the app. The quota and resume_history of the app replace those of the organization, for each value that the app sets. Only the app policy has allowed_return_urls. A client device cannot call it.
 //
 // Corresponds with GET /v1/policies/app (the `GetAppPolicy` operationId).
 func (c *Client) GetAppPolicy(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -23341,7 +23420,7 @@ func (c *Client) GetAppPolicy(ctx context.Context, reqEditors ...RequestEditorFn
 
 // UpdateAppPolicyWithBody Replace the app policy
 //
-// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. A client device cannot call it.
+// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. The exception is allowed_return_urls: the organization policy has none, so with no entry here a client device cannot set return_url. A client device cannot call it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -23360,7 +23439,7 @@ func (c *Client) UpdateAppPolicyWithBody(ctx context.Context, contentType string
 
 // UpdateAppPolicy Replace the app policy
 //
-// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. A client device cannot call it.
+// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. The exception is allowed_return_urls: the organization policy has none, so with no entry here a client device cannot set return_url. A client device cannot call it.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -23523,7 +23602,7 @@ func (c *Client) UpdateUserPolicy(ctx context.Context, userId string, body Updat
 
 // GetPrices Get the price list
 //
-// Gets the prices of all items of this router, at the rates that customers pay. The router calculates the X-Stream-Cost-Micros header of each response from these rates. A rate is a price in USD for the number of units in `per` of its meter. The router prices a long prompt fully at the rates of its tier. The router prices each item in its `region`, and work with the customer's own key at its `byok` price, a fee in addition to the bill of the vendor. There is no fallback to the price of another region or of the other `byok` state. The response also has the prices of the scheduled price changes, soonest first, with their reasons and the items that they withdraw. A change on another router shows within 30 seconds. All customers have the same prices. A client device can call it.
+// Gets the prices of all items of this router, at the rates that customers pay. The router calculates the X-Stream-Cost-Micros header of each response from these rates. A rate is a price in USD for the number of units in `per` of its meter. The router prices a long prompt fully at the rates of its tier. The router prices each item in its `region`, and work with the customer's own key at its `byok` price, a fee in addition to the bill of the vendor. There is no fallback to the price of another region or of the other `byok` state. A change on another router shows within 30 seconds. All customers have the same prices. A client device can call it.
 //
 // Corresponds with GET /v1/prices (the `GetPrices` operationId).
 func (c *Client) GetPrices(ctx context.Context, params *GetPricesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -38214,7 +38293,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateAuthorizationWithBodyWithResponse Start a consent
 	//
-	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. If the latest revision no longer takes the auth_scheme of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -38223,7 +38302,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateAuthorizationWithResponse Start a consent
 	//
-	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+	// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. If the latest revision no longer takes the auth_scheme of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -38342,7 +38421,7 @@ type ClientWithResponsesInterface interface {
 
 	// ApproveConnectionToolsWithBodyWithResponse Approve the tools of a connection again
 	//
-	// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant.
+	// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant. For a built-in connector, Stream can approve a new schema of a tool itself. Then sessions use the tool and you do not need this operation. That approval does not apply to a schema_digest that an agent config grants.
 	//
 	// Each tool must be in the list of GET .../tools, with the schema_digest of that list. If a tool is not in the list, the response is a 400. If a schema_digest is different, the response is a 409. If a pin or the grant changes during the approval, the response is a 409. If the router refuses the approval, it approves no tools. The next session uses the approved tools. last_validation does not change until the next validate. The router records one tool_reapproved audit row with the tools and their digests. To change a schema_digest that an agent config grants, update the agent config.
 	//
@@ -38355,7 +38434,7 @@ type ClientWithResponsesInterface interface {
 
 	// ApproveConnectionToolsWithResponse Approve the tools of a connection again
 	//
-	// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant.
+	// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant. For a built-in connector, Stream can approve a new schema of a tool itself. Then sessions use the tool and you do not need this operation. That approval does not apply to a schema_digest that an agent config grants.
 	//
 	// Each tool must be in the list of GET .../tools, with the schema_digest of that list. If a tool is not in the list, the response is a 400. If a schema_digest is different, the response is a 409. If a pin or the grant changes during the approval, the response is a 409. If the router refuses the approval, it approves no tools. The next session uses the approved tools. last_validation does not change until the next validate. The router records one tool_reapproved audit row with the tools and their digests. To change a schema_digest that an agent config grants, update the agent config.
 	//
@@ -38368,7 +38447,7 @@ type ClientWithResponsesInterface interface {
 
 	// ValidateConnectionWithBodyWithResponse Validate a connection
 	//
-	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A tool of a built-in connector that Stream approved at the schema listed now is no change: a session that pinned the tool uses it, and it is not in changed_tools. Stream approves a description that holds a value of the connection, such as the id of the signed-in user, with that value replaced, so GET .../tools can show another digest than the one Stream approved. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -38377,7 +38456,7 @@ type ClientWithResponsesInterface interface {
 
 	// ValidateConnectionWithResponse Validate a connection
 	//
-	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+	// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A tool of a built-in connector that Stream approved at the schema listed now is no change: a session that pinned the tool uses it, and it is not in changed_tools. Stream approves a description that holds a value of the connection, such as the id of the signed-in user, with that value replaced, so GET .../tools can show another digest than the one Stream approved. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -38412,6 +38491,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// If the MCP endpoint is new, in a first revision or a changed one, the router tries it first. The router opens an MCP session with it, with no credential. If the server does not answer as an MCP server, the response is a 400, and the router stores nothing. The router accepts a server that answers 401 or 403. If the server does not answer in time, refuses or closes the connection, or answers 429, 500, 502, 503 or 504, the response is a 503 unavailable. The same request can succeed later.
 	//
+	// An update of an MCP connector that sets neither endpoint nor http keeps the stored endpoint, and the router does not try it again. If another request changes the connector to another definition, or deletes it, after the router reads the stored endpoint, the response is a 409 conflict, and the router stores nothing. Get the connector and send the update again.
+	//
 	// A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -38428,6 +38509,8 @@ type ClientWithResponsesInterface interface {
 	// If you set sensitive on a connector, the router does not change the agent configs that you saved before. An agent config that breaks the rule of sensitive opens no session.
 	//
 	// If the MCP endpoint is new, in a first revision or a changed one, the router tries it first. The router opens an MCP session with it, with no credential. If the server does not answer as an MCP server, the response is a 400, and the router stores nothing. The router accepts a server that answers 401 or 403. If the server does not answer in time, refuses or closes the connection, or answers 429, 500, 502, 503 or 504, the response is a 503 unavailable. The same request can succeed later.
+	//
+	// An update of an MCP connector that sets neither endpoint nor http keeps the stored endpoint, and the router does not try it again. If another request changes the connector to another definition, or deletes it, after the router reads the stored endpoint, the response is a 409 conflict, and the router stores nothing. Get the connector and send the update again.
 	//
 	// A client device cannot call it.
 	//
@@ -38447,7 +38530,7 @@ type ClientWithResponsesInterface interface {
 
 	// FinishConnectorConsentWithResponse Finish a consent
 	//
-	// The redirect URI of the router, where the provider sends the browser back. The state must identify an open consent, and the browser must have the cookie from the handoff. The router uses each consent one time. Then the router exchanges the code and sends the browser to the return_url of the consent, or to the dashboard if the consent has no return_url. The router adds connection_id and status to the query. Available statuses: "connected", "denied", "failed", "account_mismatch". With account_mismatch, the provider account is not the account of the connection, and the router stores no new credential. For a connector that checks the email of the owner, the first consent of a user-owned connection also ends with account_mismatch if the email of the provider account is not the email of the user who owns the connection, or if the provider did not verify it. It has no authentication. The provider sends the browser to it.
+	// The redirect URI of the router, where the provider sends the browser back. The state must identify an open consent, and the browser must have the cookie from the handoff. The router uses each consent one time. Then the router exchanges the code and sends the browser to the return_url of the consent, or to the dashboard if the consent has no return_url. The router adds connection_id and status to the query. Available statuses: "connected", "denied", "failed", "account_mismatch", "awaiting_confirmation". With awaiting_confirmation, the router has not stored the grant yet: the query also has authorization_id and confirmation_code, which the client of the session sends in a confirm_consent frame (require_consent_confirmation in the app policy). With account_mismatch, the provider account is not the account of the connection, and the router stores no new credential. For a connector that checks the email of the owner, the first consent of a user-owned connection also ends with account_mismatch if the email of the provider account is not the email of the user who owns the connection, or if the provider did not verify it. It has no authentication. The provider sends the browser to it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -38477,6 +38560,8 @@ type ClientWithResponsesInterface interface {
 	// Deletes a custom connector of the app, with all its revisions and the OAuth client of the app for it. You cannot delete a built-in connector: the response is a 404. If a connection exists for the connector, or an agent config binds it, the response is a 409 that lists them, unless force is true.
 	//
 	// With force, the router deletes the connections of the connector as a forced delete of a connection does, and drops their credentials at once. The bindings do not change. Before the delete, bound_by in a get of the connector lists them. With revoke_on_delete, a forced delete first revokes the grant of each connection at the provider. Each forced delete first reads the grants to revoke. If that read fails, nothing changes and the response is a 500, also when no revision sets revoke_on_delete. If the router cannot read all grants in time, nothing changes and the response is a 503. Then send the request again. If the router cannot read the tokens of a connection, the response is a 500. Then delete that connection first, and then the connector. That delete revokes nothing, so the grant at the provider does not end. If an agent config binds the connection, delete the connection with force=true.
+	//
+	// Without force, a consent can still hold a grant for its user to confirm after its connection is deleted. If no connection or agent config still uses the connector, the delete revokes that grant first, as a forced delete does, and ends the consent. If the router cannot lock the connector's OAuth client in time, nothing changes and the response is a 503. Then send the request again.
 	//
 	// You can create a connector with the same ID again, from revision 1. A client device cannot call it.
 	//
@@ -38557,7 +38642,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteConnectorOAuthClientWithResponse Delete the OAuth client of a connector
 	//
-	// Deletes your own OAuth client of the connector, with its secrets and its provider app. The connections that the client connected cannot refresh their tokens: connect them again. If the connector manifest sets revoke_on_delete, the router first asks the provider to revoke the grants of these connections. The connections are not deleted. If no OAuth client is set for the connector, the response is a 404. A client device cannot call it.
+	// Deletes your own OAuth client of the connector, with its secrets and its provider app. The connections that the client connected cannot refresh their tokens: connect them again. If the connector manifest sets revoke_on_delete, the router first asks the provider to revoke the grants of these connections. The connections are not deleted. If waiting for an active consent or reading the connections times out, nothing changes and the response is a 503. Then send the request again. If no OAuth client is set for the connector, the response is a 404. A client device cannot call it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -39146,7 +39231,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
 	//
-	// The router stores return_url for a new session, a continued session and a fork.
+	// The router stores return_url for a new session, a continued session and a fork. A return_url from a client device must match an entry in allowed_return_urls of the app policy. Otherwise, the response is a 400 validation_failed. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks. A session that your backend opened keeps its return_url when it is continued, and when your backend forks it.
 	//
 	// With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
 	//
@@ -39173,7 +39258,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
 	//
-	// The router stores return_url for a new session, a continued session and a fork.
+	// The router stores return_url for a new session, a continued session and a fork. A return_url from a client device must match an entry in allowed_return_urls of the app policy. Otherwise, the response is a 400 validation_failed. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks. A session that your backend opened keeps its return_url when it is continued, and when your backend forks it.
 	//
 	// With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
 	//
@@ -40072,7 +40157,7 @@ type ClientWithResponsesInterface interface {
 
 	// AnswerProviderAppHandshakeWithResponse Answer the handshake of a provider app
 	//
-	// Answers the check that a provider does on the events URL of a provider app before it sends events, for example the Verify Token check of Meta for the WhatsApp webhook of a customer. Only a connector whose manifest declares channel.handshake answers it. The verify token is the ID of the provider app in the URL. The router still checks each event with the secret of the app. If hub.mode is subscribe, hub.verify_token is the ID of the provider app, and hub.challenge has only digits, the response is the challenge as text/plain. For another connector, a provider app that does not exist, or a deployment without connectors, the response is a 405. It has no authentication. Only the provider calls it.
+	// Answers the check that a provider does on the events URL of a provider app before it sends events, for example the Verify Token check of Meta for the WhatsApp webhook of a customer. Only a connector whose manifest declares channel.handshake answers it. The verify token is the ID of the provider app in the URL. The router still checks each event with the secret of the app. If hub.mode is subscribe, hub.verify_token is the ID of the provider app, and hub.challenge has only digits, the response is the challenge as text/plain. In every other case, for example a query that does not match or a provider app that does not exist, the response is a 405. It has no authentication. Only the provider calls it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -40081,7 +40166,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReceiveProviderAppEventWithResponse Receive an event of a provider app
 	//
-	// Receives the events that a provider sends for the provider app of one customer, for example to the Request URL of the Slack app of a customer. The router checks each request with the verifier of the connector manifest (channel.verifier) and the signing secret of that app. An event that is signed for another app gets a 401 and changes nothing. The router answers a URL verification with its challenge as text/plain. If an event ends a grant, the connections of the customer to that provider account go to needs_reauthorization, except connections that connected after the event. The router writes each message that an agent answers into the thread channel of its external thread in Stream Chat, and drops a message that the provider sends again. The router also forwards each event to the event destinations of the customer. The body must be 256 KiB or smaller. It has no authentication. Only the provider calls it.
+	// Receives the events that a provider sends for the provider app of one customer, for example to the Request URL of the Slack app of a customer. The router checks each request with the verifier of the connector manifest (channel.verifier) and the signing secret of that app. An event that is signed for another app gets a 401 and changes nothing. If the provider app does not exist, the response is the same 401. The router answers a URL verification with its challenge as text/plain. If an event ends a grant, the connections of the customer to that provider account go to needs_reauthorization, except connections that connected after the event. The router writes each message that an agent answers into the thread channel of its external thread in Stream Chat, and drops a message that the provider sends again. The router also forwards each event to the event destinations of the customer. The body must be 256 KiB or smaller. It has no authentication. Only the provider calls it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -40410,7 +40495,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachPhoneNumberWithBodyWithResponse Attach a phone number
 	//
-	// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
+	// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. For a number on your own SIP trunk, you set your carrier to send the calls to sip_uri, with sip_username and sip_password. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -40419,7 +40504,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachPhoneNumberWithResponse Attach a phone number
 	//
-	// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
+	// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. For a number on your own SIP trunk, you set your carrier to send the calls to sip_uri, with sip_username and sip_password. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -40671,7 +40756,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetAppPolicyWithResponse Get the app policy
 	//
-	// Gets the policy of the calling app. The organization policy also applies. For data_policy, prompt_injection, prompt_injection_fail_closed, allowed_models, require_own_stream_app and tool_output_retention, the app can make it stricter. The app cannot make it weaker. The tags of the organization override the tags of the app. The quota and resume_history of the app replace those of the organization, for each value that the app sets. A client device cannot call it.
+	// Gets the policy of the calling app. The organization policy also applies. For data_policy, prompt_injection, prompt_injection_fail_closed, allowed_models, require_own_stream_app and tool_output_retention, the app can make it stricter. The app cannot make it weaker. The tags of the organization override the tags of the app. The quota and resume_history of the app replace those of the organization, for each value that the app sets. Only the app policy has allowed_return_urls. A client device cannot call it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -40680,7 +40765,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateAppPolicyWithBodyWithResponse Replace the app policy
 	//
-	// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. A client device cannot call it.
+	// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. The exception is allowed_return_urls: the organization policy has none, so with no entry here a client device cannot set return_url. A client device cannot call it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -40689,7 +40774,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateAppPolicyWithResponse Replace the app policy
 	//
-	// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. A client device cannot call it.
+	// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. The exception is allowed_return_urls: the organization policy has none, so with no entry here a client device cannot set return_url. A client device cannot call it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -40770,7 +40855,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPricesWithResponse Get the price list
 	//
-	// Gets the prices of all items of this router, at the rates that customers pay. The router calculates the X-Stream-Cost-Micros header of each response from these rates. A rate is a price in USD for the number of units in `per` of its meter. The router prices a long prompt fully at the rates of its tier. The router prices each item in its `region`, and work with the customer's own key at its `byok` price, a fee in addition to the bill of the vendor. There is no fallback to the price of another region or of the other `byok` state. The response also has the prices of the scheduled price changes, soonest first, with their reasons and the items that they withdraw. A change on another router shows within 30 seconds. All customers have the same prices. A client device can call it.
+	// Gets the prices of all items of this router, at the rates that customers pay. The router calculates the X-Stream-Cost-Micros header of each response from these rates. A rate is a price in USD for the number of units in `per` of its meter. The router prices a long prompt fully at the rates of its tier. The router prices each item in its `region`, and work with the customer's own key at its `byok` price, a fee in addition to the bill of the vendor. There is no fallback to the price of another region or of the other `byok` state. A change on another router shows within 30 seconds. All customers have the same prices. A client device can call it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -47780,6 +47865,8 @@ type CreateConnectorResponse struct {
 	JSON402 *PaymentRequired
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *Forbidden
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -47813,6 +47900,11 @@ func (r CreateConnectorResponse) GetJSON402() *PaymentRequired {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r CreateConnectorResponse) GetJSON403() *Forbidden {
 	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateConnectorResponse) GetJSON409() *ErrorResponse {
+	return r.JSON409
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -70404,7 +70496,7 @@ func (c *ClientWithResponses) GetConnectionWithResponse(ctx context.Context, id 
 
 // CreateAuthorizationWithBodyWithResponse Start a consent
 //
-// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. If the latest revision no longer takes the auth_scheme of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -70419,7 +70511,7 @@ func (c *ClientWithResponses) CreateAuthorizationWithBodyWithResponse(ctx contex
 
 // CreateAuthorizationWithResponse Start a consent
 //
-// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+// Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. If the latest revision no longer takes the auth_scheme of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -70604,7 +70696,7 @@ func (c *ClientWithResponses) ListConnectionToolsWithResponse(ctx context.Contex
 
 // ApproveConnectionToolsWithBodyWithResponse Approve the tools of a connection again
 //
-// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant.
+// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant. For a built-in connector, Stream can approve a new schema of a tool itself. Then sessions use the tool and you do not need this operation. That approval does not apply to a schema_digest that an agent config grants.
 //
 // Each tool must be in the list of GET .../tools, with the schema_digest of that list. If a tool is not in the list, the response is a 400. If a schema_digest is different, the response is a 409. If a pin or the grant changes during the approval, the response is a 409. If the router refuses the approval, it approves no tools. The next session uses the approved tools. last_validation does not change until the next validate. The router records one tool_reapproved audit row with the tools and their digests. To change a schema_digest that an agent config grants, update the agent config.
 //
@@ -70623,7 +70715,7 @@ func (c *ClientWithResponses) ApproveConnectionToolsWithBodyWithResponse(ctx con
 
 // ApproveConnectionToolsWithResponse Approve the tools of a connection again
 //
-// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant.
+// Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant. For a built-in connector, Stream can approve a new schema of a tool itself. Then sessions use the tool and you do not need this operation. That approval does not apply to a schema_digest that an agent config grants.
 //
 // Each tool must be in the list of GET .../tools, with the schema_digest of that list. If a tool is not in the list, the response is a 400. If a schema_digest is different, the response is a 409. If a pin or the grant changes during the approval, the response is a 409. If the router refuses the approval, it approves no tools. The next session uses the approved tools. last_validation does not change until the next validate. The router records one tool_reapproved audit row with the tools and their digests. To change a schema_digest that an agent config grants, update the agent config.
 //
@@ -70642,7 +70734,7 @@ func (c *ClientWithResponses) ApproveConnectionToolsWithResponse(ctx context.Con
 
 // ValidateConnectionWithBodyWithResponse Validate a connection
 //
-// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A tool of a built-in connector that Stream approved at the schema listed now is no change: a session that pinned the tool uses it, and it is not in changed_tools. Stream approves a description that holds a value of the connection, such as the id of the signed-in user, with that value replaced, so GET .../tools can show another digest than the one Stream approved. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -70657,7 +70749,7 @@ func (c *ClientWithResponses) ValidateConnectionWithBodyWithResponse(ctx context
 
 // ValidateConnectionWithResponse Validate a connection
 //
-// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+// Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A tool of a built-in connector that Stream approved at the schema listed now is no change: a session that pinned the tool uses it, and it is not in changed_tools. Stream approves a description that holds a value of the connection, such as the id of the signed-in user, with that value replaced, so GET .../tools can show another digest than the one Stream approved. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -70710,6 +70802,8 @@ func (c *ClientWithResponses) ListConnectorsWithResponse(ctx context.Context, pa
 //
 // If the MCP endpoint is new, in a first revision or a changed one, the router tries it first. The router opens an MCP session with it, with no credential. If the server does not answer as an MCP server, the response is a 400, and the router stores nothing. The router accepts a server that answers 401 or 403. If the server does not answer in time, refuses or closes the connection, or answers 429, 500, 502, 503 or 504, the response is a 503 unavailable. The same request can succeed later.
 //
+// An update of an MCP connector that sets neither endpoint nor http keeps the stored endpoint, and the router does not try it again. If another request changes the connector to another definition, or deletes it, after the router reads the stored endpoint, the response is a 409 conflict, and the router stores nothing. Get the connector and send the update again.
+//
 // A client device cannot call it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -70732,6 +70826,8 @@ func (c *ClientWithResponses) CreateConnectorWithBodyWithResponse(ctx context.Co
 // If you set sensitive on a connector, the router does not change the agent configs that you saved before. An agent config that breaks the rule of sensitive opens no session.
 //
 // If the MCP endpoint is new, in a first revision or a changed one, the router tries it first. The router opens an MCP session with it, with no credential. If the server does not answer as an MCP server, the response is a 400, and the router stores nothing. The router accepts a server that answers 401 or 403. If the server does not answer in time, refuses or closes the connection, or answers 429, 500, 502, 503 or 504, the response is a 503 unavailable. The same request can succeed later.
+//
+// An update of an MCP connector that sets neither endpoint nor http keeps the stored endpoint, and the router does not try it again. If another request changes the connector to another definition, or deletes it, after the router reads the stored endpoint, the response is a 409 conflict, and the router stores nothing. Get the connector and send the update again.
 //
 // A client device cannot call it.
 //
@@ -70763,7 +70859,7 @@ func (c *ClientWithResponses) ReceiveConnectorEventWithResponse(ctx context.Cont
 
 // FinishConnectorConsentWithResponse Finish a consent
 //
-// The redirect URI of the router, where the provider sends the browser back. The state must identify an open consent, and the browser must have the cookie from the handoff. The router uses each consent one time. Then the router exchanges the code and sends the browser to the return_url of the consent, or to the dashboard if the consent has no return_url. The router adds connection_id and status to the query. Available statuses: "connected", "denied", "failed", "account_mismatch". With account_mismatch, the provider account is not the account of the connection, and the router stores no new credential. For a connector that checks the email of the owner, the first consent of a user-owned connection also ends with account_mismatch if the email of the provider account is not the email of the user who owns the connection, or if the provider did not verify it. It has no authentication. The provider sends the browser to it.
+// The redirect URI of the router, where the provider sends the browser back. The state must identify an open consent, and the browser must have the cookie from the handoff. The router uses each consent one time. Then the router exchanges the code and sends the browser to the return_url of the consent, or to the dashboard if the consent has no return_url. The router adds connection_id and status to the query. Available statuses: "connected", "denied", "failed", "account_mismatch", "awaiting_confirmation". With awaiting_confirmation, the router has not stored the grant yet: the query also has authorization_id and confirmation_code, which the client of the session sends in a confirm_consent frame (require_consent_confirmation in the app policy). With account_mismatch, the provider account is not the account of the connection, and the router stores no new credential. For a connector that checks the email of the owner, the first consent of a user-owned connection also ends with account_mismatch if the email of the provider account is not the email of the user who owns the connection, or if the provider did not verify it. It has no authentication. The provider sends the browser to it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -70811,6 +70907,8 @@ func (c *ClientWithResponses) HandOffConnectorLaunchWithResponse(ctx context.Con
 // Deletes a custom connector of the app, with all its revisions and the OAuth client of the app for it. You cannot delete a built-in connector: the response is a 404. If a connection exists for the connector, or an agent config binds it, the response is a 409 that lists them, unless force is true.
 //
 // With force, the router deletes the connections of the connector as a forced delete of a connection does, and drops their credentials at once. The bindings do not change. Before the delete, bound_by in a get of the connector lists them. With revoke_on_delete, a forced delete first revokes the grant of each connection at the provider. Each forced delete first reads the grants to revoke. If that read fails, nothing changes and the response is a 500, also when no revision sets revoke_on_delete. If the router cannot read all grants in time, nothing changes and the response is a 503. Then send the request again. If the router cannot read the tokens of a connection, the response is a 500. Then delete that connection first, and then the connector. That delete revokes nothing, so the grant at the provider does not end. If an agent config binds the connection, delete the connection with force=true.
+//
+// Without force, a consent can still hold a grant for its user to confirm after its connection is deleted. If no connection or agent config still uses the connector, the delete revokes that grant first, as a forced delete does, and ends the consent. If the router cannot lock the connector's OAuth client in time, nothing changes and the response is a 503. Then send the request again.
 //
 // You can create a connector with the same ID again, from revision 1. A client device cannot call it.
 //
@@ -70933,7 +71031,7 @@ func (c *ClientWithResponses) RotateConnectorEventDestinationSecretWithResponse(
 
 // DeleteConnectorOAuthClientWithResponse Delete the OAuth client of a connector
 //
-// Deletes your own OAuth client of the connector, with its secrets and its provider app. The connections that the client connected cannot refresh their tokens: connect them again. If the connector manifest sets revoke_on_delete, the router first asks the provider to revoke the grants of these connections. The connections are not deleted. If no OAuth client is set for the connector, the response is a 404. A client device cannot call it.
+// Deletes your own OAuth client of the connector, with its secrets and its provider app. The connections that the client connected cannot refresh their tokens: connect them again. If the connector manifest sets revoke_on_delete, the router first asks the provider to revoke the grants of these connections. The connections are not deleted. If waiting for an active consent or reading the connections times out, nothing changes and the response is a 503. Then send the request again. If no OAuth client is set for the connector, the response is a 404. A client device cannot call it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -71882,7 +71980,7 @@ func (c *ClientWithResponses) ListScheduledTaskRunsWithResponse(ctx context.Cont
 //
 // If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
 //
-// The router stores return_url for a new session, a continued session and a fork.
+// The router stores return_url for a new session, a continued session and a fork. A return_url from a client device must match an entry in allowed_return_urls of the app policy. Otherwise, the response is a 400 validation_failed. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks. A session that your backend opened keeps its return_url when it is continued, and when your backend forks it.
 //
 // With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
 //
@@ -71915,7 +72013,7 @@ func (c *ClientWithResponses) CreateSessionWithBodyWithResponse(ctx context.Cont
 //
 // If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
 //
-// The router stores return_url for a new session, a continued session and a fork.
+// The router stores return_url for a new session, a continued session and a fork. A return_url from a client device must match an entry in allowed_return_urls of the app policy. Otherwise, the response is a 400 validation_failed. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks. A session that your backend opened keeps its return_url when it is continued, and when your backend forks it.
 //
 // With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
 //
@@ -73336,7 +73434,7 @@ func (c *ClientWithResponses) ClassifyWithResponse(ctx context.Context, body Cla
 
 // AnswerProviderAppHandshakeWithResponse Answer the handshake of a provider app
 //
-// Answers the check that a provider does on the events URL of a provider app before it sends events, for example the Verify Token check of Meta for the WhatsApp webhook of a customer. Only a connector whose manifest declares channel.handshake answers it. The verify token is the ID of the provider app in the URL. The router still checks each event with the secret of the app. If hub.mode is subscribe, hub.verify_token is the ID of the provider app, and hub.challenge has only digits, the response is the challenge as text/plain. For another connector, a provider app that does not exist, or a deployment without connectors, the response is a 405. It has no authentication. Only the provider calls it.
+// Answers the check that a provider does on the events URL of a provider app before it sends events, for example the Verify Token check of Meta for the WhatsApp webhook of a customer. Only a connector whose manifest declares channel.handshake answers it. The verify token is the ID of the provider app in the URL. The router still checks each event with the secret of the app. If hub.mode is subscribe, hub.verify_token is the ID of the provider app, and hub.challenge has only digits, the response is the challenge as text/plain. In every other case, for example a query that does not match or a provider app that does not exist, the response is a 405. It has no authentication. Only the provider calls it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -73351,7 +73449,7 @@ func (c *ClientWithResponses) AnswerProviderAppHandshakeWithResponse(ctx context
 
 // ReceiveProviderAppEventWithResponse Receive an event of a provider app
 //
-// Receives the events that a provider sends for the provider app of one customer, for example to the Request URL of the Slack app of a customer. The router checks each request with the verifier of the connector manifest (channel.verifier) and the signing secret of that app. An event that is signed for another app gets a 401 and changes nothing. The router answers a URL verification with its challenge as text/plain. If an event ends a grant, the connections of the customer to that provider account go to needs_reauthorization, except connections that connected after the event. The router writes each message that an agent answers into the thread channel of its external thread in Stream Chat, and drops a message that the provider sends again. The router also forwards each event to the event destinations of the customer. The body must be 256 KiB or smaller. It has no authentication. Only the provider calls it.
+// Receives the events that a provider sends for the provider app of one customer, for example to the Request URL of the Slack app of a customer. The router checks each request with the verifier of the connector manifest (channel.verifier) and the signing secret of that app. An event that is signed for another app gets a 401 and changes nothing. If the provider app does not exist, the response is the same 401. The router answers a URL verification with its challenge as text/plain. If an event ends a grant, the connections of the customer to that provider account go to needs_reauthorization, except connections that connected after the event. The router writes each message that an agent answers into the thread channel of its external thread in Stream Chat, and drops a message that the provider sends again. The router also forwards each event to the event destinations of the customer. The body must be 256 KiB or smaller. It has no authentication. Only the provider calls it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -73890,7 +73988,7 @@ func (c *ClientWithResponses) DetachPhoneNumberWithResponse(ctx context.Context,
 
 // AttachPhoneNumberWithBodyWithResponse Attach a phone number
 //
-// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
+// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. For a number on your own SIP trunk, you set your carrier to send the calls to sip_uri, with sip_username and sip_password. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -73905,7 +74003,7 @@ func (c *ClientWithResponses) AttachPhoneNumberWithBodyWithResponse(ctx context.
 
 // AttachPhoneNumberWithResponse Attach a phone number
 //
-// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
+// Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. For a number on your own SIP trunk, you set your carrier to send the calls to sip_uri, with sip_username and sip_password. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -74325,7 +74423,7 @@ func (c *ClientWithResponses) ListPhoneVendorsWithResponse(ctx context.Context, 
 
 // GetAppPolicyWithResponse Get the app policy
 //
-// Gets the policy of the calling app. The organization policy also applies. For data_policy, prompt_injection, prompt_injection_fail_closed, allowed_models, require_own_stream_app and tool_output_retention, the app can make it stricter. The app cannot make it weaker. The tags of the organization override the tags of the app. The quota and resume_history of the app replace those of the organization, for each value that the app sets. A client device cannot call it.
+// Gets the policy of the calling app. The organization policy also applies. For data_policy, prompt_injection, prompt_injection_fail_closed, allowed_models, require_own_stream_app and tool_output_retention, the app can make it stricter. The app cannot make it weaker. The tags of the organization override the tags of the app. The quota and resume_history of the app replace those of the organization, for each value that the app sets. Only the app policy has allowed_return_urls. A client device cannot call it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -74340,7 +74438,7 @@ func (c *ClientWithResponses) GetAppPolicyWithResponse(ctx context.Context, reqE
 
 // UpdateAppPolicyWithBodyWithResponse Replace the app policy
 //
-// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. A client device cannot call it.
+// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. The exception is allowed_return_urls: the organization policy has none, so with no entry here a client device cannot set return_url. A client device cannot call it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -74355,7 +74453,7 @@ func (c *ClientWithResponses) UpdateAppPolicyWithBodyWithResponse(ctx context.Co
 
 // UpdateAppPolicyWithResponse Replace the app policy
 //
-// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. A client device cannot call it.
+// Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. The exception is allowed_return_urls: the organization policy has none, so with no entry here a client device cannot set return_url. A client device cannot call it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -74490,7 +74588,7 @@ func (c *ClientWithResponses) UpdateUserPolicyWithResponse(ctx context.Context, 
 
 // GetPricesWithResponse Get the price list
 //
-// Gets the prices of all items of this router, at the rates that customers pay. The router calculates the X-Stream-Cost-Micros header of each response from these rates. A rate is a price in USD for the number of units in `per` of its meter. The router prices a long prompt fully at the rates of its tier. The router prices each item in its `region`, and work with the customer's own key at its `byok` price, a fee in addition to the bill of the vendor. There is no fallback to the price of another region or of the other `byok` state. The response also has the prices of the scheduled price changes, soonest first, with their reasons and the items that they withdraw. A change on another router shows within 30 seconds. All customers have the same prices. A client device can call it.
+// Gets the prices of all items of this router, at the rates that customers pay. The router calculates the X-Stream-Cost-Micros header of each response from these rates. A rate is a price in USD for the number of units in `per` of its meter. The router prices a long prompt fully at the rates of its tier. The router prices each item in its `region`, and work with the customer's own key at its `byok` price, a fee in addition to the bill of the vendor. There is no fallback to the price of another region or of the other `byok` state. A change on another router shows within 30 seconds. All customers have the same prices. A client device can call it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -82861,6 +82959,13 @@ func ParseCreateConnectorResponse(rsp *http.Response) (*CreateConnectorResponse,
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalError
@@ -97598,9 +97703,6 @@ func ParseAnswerProviderAppHandshakeResponse(rsp *http.Response) (*AnswerProvide
 	}
 
 	switch {
-	case rsp.StatusCode == 404:
-		break // No content-type
-
 	case rsp.StatusCode == 405:
 		break // No content-type
 
