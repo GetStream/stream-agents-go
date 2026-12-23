@@ -11,6 +11,8 @@ import (
 
 	getstream "github.com/GetStream/getstream-go/v5"
 	"github.com/stretchr/testify/require"
+
+	"github.com/GetStream/stream-agents-go/internal/redact"
 )
 
 const testKey = "key-for-the-error-tests"
@@ -70,7 +72,7 @@ func TestACallPastItsDeadlineIsStillADeadlineWithoutTheAPIKey(t *testing.T) {
 func TestACallStillReachesStreamWithTheAPIKey(t *testing.T) {
 	seen := make(chan string, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seen <- r.URL.Query().Get("api_key")
+		seen <- r.URL.Query().Get(redact.APIKeyParam)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"duration":"1ms"}`))
 	}))

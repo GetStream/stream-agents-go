@@ -89,18 +89,23 @@ func New(options Options) (*Edge, error) {
 		monitor = DefaultMonitorBaseURL
 	}
 
+	client, err := newClient(apiKey, apiSecret)
+	if err != nil {
+		return nil, fmt.Errorf("edge: %w", err)
+	}
+	return &Edge{apiKey: apiKey, apiSecret: apiSecret, monitorURL: monitor, client: client}, nil
+}
+
+// newClient is a getstream-go client whose requests are sent through withoutAPIKey.
+func newClient(apiKey, apiSecret string) (*getstream.Stream, error) {
 	// getstream-go sets up its timeouts and connection limits only when no HTTP client is given.
 	// This first client is built to lend that default HTTP client to the second.
 	defaults, err := getstream.NewClient(apiKey, apiSecret,
 		getstream.WithLogger(getstream.NewDefaultLogger(io.Discard, "", 0, getstream.LogLevelError)))
 	if err != nil {
-		return nil, fmt.Errorf("edge: %w", err)
+		return nil, err
 	}
-	client, err := getstream.NewClient(apiKey, apiSecret, getstream.WithHTTPClient(withoutAPIKey{defaults.HttpClient()}))
-	if err != nil {
-		return nil, fmt.Errorf("edge: %w", err)
-	}
-	return &Edge{apiKey: apiKey, apiSecret: apiSecret, monitorURL: monitor, client: client}, nil
+	return getstream.NewClient(apiKey, apiSecret, getstream.WithHTTPClient(withoutAPIKey{defaults.HttpClient()}))
 }
 
 // withoutAPIKey sends requests through the client it holds. getstream-go puts the API key in the
