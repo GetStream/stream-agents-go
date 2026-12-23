@@ -462,6 +462,23 @@ func (s *SocketRegionSuite) TestADefaultURLThatCannotBeReachedIsTheErrorReturned
 	s.Equal("wss://"+homeHost+"/x", s.socketURL())
 }
 
+func (s *SocketRegionSuite) TestASocketThatCannotReachTheDefaultURLDoesNotQuoteTheAPIKey() {
+	s.unreachable = homeHost
+
+	err := s.transcribe(s.backend())
+
+	s.EqualError(err, dialling+"wss://"+homeHost+"/v1/stt/stream: connection refused")
+}
+
+func (s *SocketRegionSuite) TestASocketThatCannotReachTheRegionItWasSentToDoesNotQuoteTheAPIKey() {
+	s.serve(homeHost, wrongRegion(otherURL))
+	s.unreachable = otherHost
+
+	err := s.transcribe(s.backend())
+
+	s.EqualError(err, dialling+"wss://"+otherHost+"/v1/stt/stream: connection refused")
+}
+
 func (s *SocketRegionSuite) TestTheHandshakeGoesThroughTheHTTPClientsTransport() {
 	opened := make(chan Frame, 1)
 	s.serve(unresolved, started(opened))

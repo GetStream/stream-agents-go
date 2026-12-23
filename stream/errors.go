@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/GetStream/stream-agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/internal/redact"
 )
 
 // RequestIDHeader names the request the router answered, which is what to quote to support
@@ -163,6 +164,9 @@ type readable struct{ doer acceleration.HttpRequestDoer }
 
 func (r readable) Do(request *http.Request) (*http.Response, error) {
 	response, err := r.doer.Do(request)
+	// net/http quotes the whole URL, api_key included, in the error of a failed request.
+	// Apps often log that error.
+	err = redact.URLError(err)
 	if err != nil || response.StatusCode < http.StatusBadRequest ||
 		!strings.Contains(response.Header.Get("Content-Type"), "json") {
 		return response, err

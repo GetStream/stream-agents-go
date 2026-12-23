@@ -25,6 +25,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 
 	"github.com/GetStream/stream-agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/internal/redact"
 )
 
 const (
@@ -43,7 +44,7 @@ const (
 	APIKeyEnv    = "STREAM_API_KEY"
 	APISecretEnv = "STREAM_API_SECRET"
 	// APIKeyParam is the query parameter carrying the public API key id on HTTP and WS.
-	APIKeyParam = "api_key"
+	APIKeyParam = redact.APIKeyParam
 	// AuthorizationHeader carries the Bearer JWT.
 	AuthorizationHeader = "Authorization"
 	// WSProtocol is the WebSocket subprotocol negotiated with the router.

@@ -17,6 +17,9 @@ import (
 	"time"
 
 	getstream "github.com/GetStream/getstream-go/v5"
+
+	"github.com/GetStream/stream-agents-go/internal/redact"
+	"github.com/GetStream/stream-agents-go/internal/streamclient"
 )
 
 const (
@@ -85,7 +88,7 @@ func New(options Options) (*Edge, error) {
 		monitor = DefaultMonitorBaseURL
 	}
 
-	client, err := getstream.NewClient(apiKey, apiSecret)
+	client, err := streamclient.New(apiKey, apiSecret)
 	if err != nil {
 		return nil, fmt.Errorf("edge: %w", err)
 	}
@@ -147,10 +150,10 @@ func (e *Edge) MonitorURL(call Call, user User) (string, error) {
 	}
 
 	query := url.Values{
-		"api_key":    {e.apiKey},
-		"token":      {token},
-		"skip_lobby": {"true"},
-		"user_name":  {user.Name},
+		redact.APIKeyParam: {e.apiKey},
+		"token":            {token},
+		"skip_lobby":       {"true"},
+		"user_name":        {user.Name},
 	}
 	return fmt.Sprintf("%s/join/%s?%s",
 		strings.TrimSuffix(e.monitorURL, "/"), url.PathEscape(call.ID), query.Encode()), nil

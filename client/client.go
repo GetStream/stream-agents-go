@@ -38,6 +38,7 @@ import (
 	getstream "github.com/GetStream/getstream-go/v5"
 
 	"github.com/GetStream/stream-agents-go/acceleration"
+	"github.com/GetStream/stream-agents-go/internal/streamclient"
 	"github.com/GetStream/stream-agents-go/stream"
 	"github.com/GetStream/stream-agents-go/tools"
 )
@@ -201,9 +202,9 @@ func (c *Client) stream() (*getstream.Stream, error) {
 			"router, so they need %s and %s", stream.APIKeyEnv, stream.APISecretEnv)
 	}
 
-	connected, err := getstream.NewClient(key, secret)
+	connected, err := streamclient.New(key, secret)
 	if err != nil {
-		return nil, fmt.Errorf("client: connecting to Stream as %s: %w", key, err)
+		return nil, fmt.Errorf("client: connecting to Stream: %w", err)
 	}
 	c.streamed = connected
 	return connected, nil
