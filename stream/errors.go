@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -163,6 +164,10 @@ type readable struct{ doer acceleration.HttpRequestDoer }
 
 func (r readable) Do(request *http.Request) (*http.Response, error) {
 	response, err := r.doer.Do(request)
+	// net/http quotes the whole URL in a failed request's error, and an app often logs that error.
+	if failed, ok := err.(*url.Error); ok {
+		failed.URL = withoutAPIKey(failed.URL)
+	}
 	if err != nil || response.StatusCode < http.StatusBadRequest ||
 		!strings.Contains(response.Header.Get("Content-Type"), "json") {
 		return response, err
@@ -179,4 +184,21 @@ func (r readable) Do(request *http.Request) (*http.Response, error) {
 		response.Header.Del("Content-Type")
 	}
 	return response, nil
+}
+
+// withoutAPIKey is raw without its api_key parameter, for an error that quotes the URL. A URL
+// that does not parse loses its whole query, so the key cannot stay in it by mistake.
+func withoutAPIKey(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		before, _, _ := strings.Cut(raw, "?")
+		return before
+	}
+	query := parsed.Query()
+	if !query.Has(APIKeyParam) {
+		return raw
+	}
+	query.Del(APIKeyParam)
+	parsed.RawQuery = query.Encode()
+	return parsed.String()
 }

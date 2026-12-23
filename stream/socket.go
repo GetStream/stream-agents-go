@@ -146,7 +146,7 @@ func (s *Socket) Open(ctx context.Context) error {
 		if response != nil {
 			return refusedSocket(response, err)
 		}
-		return fmt.Errorf("stream: dialling %s: %w", address, err)
+		return fmt.Errorf("stream: dialling %s: %w", withoutAPIKey(address), err)
 	}
 
 	s.mu.Lock()

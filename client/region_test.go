@@ -660,6 +660,32 @@ func (s *followSuite) TestAFailureToReachTheNamedRegionIsTheErrorReturned() {
 	s.unreachable(otherHost)
 }
 
+// failingAt is a client of the test's app whose every connection to host is reset.
+func (s *followSuite) failingAt(host string) *Client {
+	api, err := New(stream.Backend{HTTPClient: &http.Client{Transport: failingHost{s.httpClient.Transport, host}}})
+	s.Require().NoError(err)
+	return api
+}
+
+func (s *followSuite) TestAResendThatCannotReachTheNamedRegionDoesNotQuoteTheAPIKey() {
+	s.hosts[homeHost] = refuseWith(stream.WrongRegionCode, "https://"+otherHost)
+
+	_, err := s.failingAt(otherHost).Settings().App(s.T().Context())
+
+	s.EqualError(err, `client: reading the app's settings: Get "https://`+otherHost+`/v1/settings/app": connection reset`)
+}
+
+func (s *followSuite) TestARequestThatCannotReachTheKeptRegionDoesNotQuoteTheAPIKey() {
+	s.hosts[homeHost] = refuseWith(stream.WrongRegionCode, "https://"+otherHost)
+	s.hosts[otherHost] = serveSettings
+	_, err := s.client(stream.Backend{}).Settings().App(s.T().Context())
+	s.Require().NoError(err)
+
+	_, err = s.failingAt(otherHost).Settings().App(s.T().Context())
+
+	s.EqualError(err, `client: reading the app's settings: Get "https://`+otherHost+`/v1/settings/app": connection reset`)
+}
+
 // closeCounting counts the answers it hands on and how many of their bodies were closed.
 type closeCounting struct {
 	http.RoundTripper
