@@ -9,6 +9,7 @@ import (
 
 	getstream "github.com/GetStream/getstream-go/v5"
 	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
 
 	"github.com/GetStream/stream-agents-go/internal/redact"
 	"github.com/GetStream/stream-agents-go/stream"
@@ -34,42 +35,50 @@ func closedStreamAddress(t *testing.T) string {
 	return address
 }
 
-func TestAChatCallThatCannotConnectDoesNotQuoteTheAPIKey(t *testing.T) {
-	address := closedStreamAddress(t)
-	streamAt(t, "http://"+address)
-	chat, err := open(t, newRouter(t)).Chat()
-	require.NoError(t, err)
+// apiKeyInErrorsSuite makes the calls of a session's chat and video clients fail, and checks that
+// what the error quotes has no API key.
+type apiKeyInErrorsSuite struct{ suite.Suite }
 
-	_, err = chat.Channel.Get(t.Context(), &getstream.GetChannelRequest{})
-
-	require.ErrorIs(t, err, getstream.ErrTransport)
-	var failed *url.Error
-	require.ErrorAs(t, err, &failed)
-	require.Equal(t, "http://"+address+"/api/v2/chat/channels/agent/session-1", failed.URL)
-	require.Contains(t, err.Error(), `"http://`+address+`/api/v2/chat/channels/agent/session-1": dial tcp `)
-	require.NotContains(t, err.Error(), testStreamKey)
+func TestAPIKeyInClientErrorsSuite(t *testing.T) {
+	suite.Run(t, new(apiKeyInErrorsSuite))
 }
 
-func TestAVideoCallThatCannotConnectDoesNotQuoteTheAPIKey(t *testing.T) {
-	address := closedStreamAddress(t)
-	streamAt(t, "http://"+address)
-	session := onCall(t, newRouter(t))
+func (s *apiKeyInErrorsSuite) TestAChatCallThatCannotConnectDoesNotQuoteTheAPIKey() {
+	address := closedStreamAddress(s.T())
+	streamAt(s.T(), "http://"+address)
+	chat, err := open(s.T(), newRouter(s.T())).Chat()
+	s.Require().NoError(err)
+
+	_, err = chat.Channel.Get(s.T().Context(), &getstream.GetChannelRequest{})
+
+	s.Require().ErrorIs(err, getstream.ErrTransport)
+	var failed *url.Error
+	s.Require().ErrorAs(err, &failed)
+	s.Require().Equal("http://"+address+"/api/v2/chat/channels/agent/session-1", failed.URL)
+	s.Require().Contains(err.Error(), `"http://`+address+`/api/v2/chat/channels/agent/session-1": dial tcp `)
+	s.Require().NotContains(err.Error(), testStreamKey)
+}
+
+func (s *apiKeyInErrorsSuite) TestAVideoCallThatCannotConnectDoesNotQuoteTheAPIKey() {
+	address := closedStreamAddress(s.T())
+	streamAt(s.T(), "http://"+address)
+	session := onCall(s.T(), newRouter(s.T()))
 	call := session.Voice.call.Load()
 	video, err := session.Video()
-	require.NoError(t, err)
+	s.Require().NoError(err)
 
-	_, err = video.Call.Get(t.Context(), nil)
+	_, err = video.Call.Get(s.T().Context(), nil)
 
-	require.ErrorIs(t, err, getstream.ErrTransport)
+	s.Require().ErrorIs(err, getstream.ErrTransport)
 	var failed *url.Error
-	require.ErrorAs(t, err, &failed)
-	require.Equal(t, "http://"+address+"/api/v2/video/call/"+call.Type+"/"+call.Id, failed.URL)
-	require.Contains(t, err.Error(), "dial tcp ")
-	require.NotContains(t, err.Error(), testStreamKey)
+	s.Require().ErrorAs(err, &failed)
+	s.Require().Equal("http://"+address+"/api/v2/video/call/"+call.Type+"/"+call.Id, failed.URL)
+	s.Require().Contains(err.Error(), "dial tcp ")
+	s.Require().NotContains(err.Error(), testStreamKey)
 }
 
 // The key is taken out of what an error quotes, not out of the request.
-func TestAChatCallStillReachesStreamWithTheAPIKey(t *testing.T) {
+func (s *apiKeyInErrorsSuite) TestAChatCallStillReachesStreamWithTheAPIKey() {
 	seen := make(chan string, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
@@ -80,23 +89,23 @@ func TestAChatCallStillReachesStreamWithTheAPIKey(t *testing.T) {
 		_, _ = w.Write([]byte(`{}`))
 	}))
 	defer server.Close()
-	streamAt(t, server.URL)
-	chat, err := open(t, newRouter(t)).Chat()
-	require.NoError(t, err)
+	streamAt(s.T(), server.URL)
+	chat, err := open(s.T(), newRouter(s.T())).Chat()
+	s.Require().NoError(err)
 
-	_, err = chat.Channel.Get(t.Context(), &getstream.GetChannelRequest{})
+	_, err = chat.Channel.Get(s.T().Context(), &getstream.GetChannelRequest{})
 
-	require.NoError(t, err)
-	require.Equal(t, testStreamKey, <-seen)
+	s.Require().NoError(err)
+	s.Require().Equal(testStreamKey, <-seen)
 }
 
-func TestAConnectionToStreamThatCannotBeBuiltDoesNotNameTheAPIKey(t *testing.T) {
-	streamAt(t, "http://127.0.0.1:1")
-	t.Setenv(getstream.EnvStreamHttpTimeout, "not a number")
-	session := open(t, newRouter(t))
+func (s *apiKeyInErrorsSuite) TestAConnectionToStreamThatCannotBeBuiltDoesNotNameTheAPIKey() {
+	streamAt(s.T(), "http://127.0.0.1:1")
+	s.T().Setenv(getstream.EnvStreamHttpTimeout, "not a number")
+	session := open(s.T(), newRouter(s.T()))
 
 	_, err := session.Chat()
 
-	require.ErrorContains(t, err, "client: connecting to Stream: cannot convert STREAM_HTTP_TIMEOUT")
-	require.NotContains(t, err.Error(), testStreamKey)
+	s.Require().ErrorContains(err, "client: connecting to Stream: cannot convert STREAM_HTTP_TIMEOUT")
+	s.Require().NotContains(err.Error(), testStreamKey)
 }

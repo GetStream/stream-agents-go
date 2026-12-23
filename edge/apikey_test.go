@@ -11,6 +11,7 @@ import (
 
 	getstream "github.com/GetStream/getstream-go/v5"
 	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
 
 	"github.com/GetStream/stream-agents-go/internal/redact"
 )
@@ -36,40 +37,48 @@ func closedAddress(t *testing.T) string {
 	return address
 }
 
-func TestACallThatCannotBeCreatedDoesNotQuoteTheAPIKey(t *testing.T) {
-	address := closedAddress(t)
+// apiKeyInErrorsSuite makes the calls Edge makes to Stream fail, and checks that what the error
+// quotes has no API key.
+type apiKeyInErrorsSuite struct{ suite.Suite }
 
-	_, err := callAt(t, t.Context(), "http://"+address)
-
-	require.ErrorIs(t, err, getstream.ErrTransport)
-	var failed *url.Error
-	require.ErrorAs(t, err, &failed)
-	require.Equal(t, "http://"+address+"/api/v2/video/call/default/c1", failed.URL)
-	require.Contains(t, err.Error(), `Post "http://`+address+`/api/v2/video/call/default/c1": dial tcp `)
-	require.NotContains(t, err.Error(), testKey)
+func TestAPIKeyInEdgeErrorsSuite(t *testing.T) {
+	suite.Run(t, new(apiKeyInErrorsSuite))
 }
 
-func TestACallCancelledBeforeItIsCreatedIsStillCancelledWithoutTheAPIKey(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
+func (s *apiKeyInErrorsSuite) TestACallThatCannotBeCreatedDoesNotQuoteTheAPIKey() {
+	address := closedAddress(s.T())
+
+	_, err := callAt(s.T(), s.T().Context(), "http://"+address)
+
+	s.Require().ErrorIs(err, getstream.ErrTransport)
+	var failed *url.Error
+	s.Require().ErrorAs(err, &failed)
+	s.Require().Equal("http://"+address+"/api/v2/video/call/default/c1", failed.URL)
+	s.Require().Contains(err.Error(), `Post "http://`+address+`/api/v2/video/call/default/c1": dial tcp `)
+	s.Require().NotContains(err.Error(), testKey)
+}
+
+func (s *apiKeyInErrorsSuite) TestACallCancelledBeforeItIsCreatedIsStillCancelledWithoutTheAPIKey() {
+	ctx, cancel := context.WithCancel(s.T().Context())
 	cancel()
 
-	_, err := callAt(t, ctx, "http://"+closedAddress(t))
+	_, err := callAt(s.T(), ctx, "http://"+closedAddress(s.T()))
 
-	require.ErrorIs(t, err, context.Canceled)
-	require.NotContains(t, err.Error(), testKey)
+	s.Require().ErrorIs(err, context.Canceled)
+	s.Require().NotContains(err.Error(), testKey)
 }
 
-func TestACallPastItsDeadlineIsStillADeadlineWithoutTheAPIKey(t *testing.T) {
-	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+func (s *apiKeyInErrorsSuite) TestACallPastItsDeadlineIsStillADeadlineWithoutTheAPIKey() {
+	ctx, cancel := context.WithDeadline(s.T().Context(), time.Now().Add(-time.Second))
 	defer cancel()
 
-	_, err := callAt(t, ctx, "http://"+closedAddress(t))
+	_, err := callAt(s.T(), ctx, "http://"+closedAddress(s.T()))
 
-	require.ErrorIs(t, err, context.DeadlineExceeded)
-	require.NotContains(t, err.Error(), testKey)
+	s.Require().ErrorIs(err, context.DeadlineExceeded)
+	s.Require().NotContains(err.Error(), testKey)
 }
 
-func TestACallStillReachesStreamWithTheAPIKey(t *testing.T) {
+func (s *apiKeyInErrorsSuite) TestACallStillReachesStreamWithTheAPIKey() {
 	seen := make(chan string, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen <- r.URL.Query().Get(redact.APIKeyParam)
@@ -78,14 +87,14 @@ func TestACallStillReachesStreamWithTheAPIKey(t *testing.T) {
 	}))
 	defer server.Close()
 
-	call, err := callAt(t, t.Context(), server.URL)
+	call, err := callAt(s.T(), s.T().Context(), server.URL)
 
-	require.NoError(t, err)
-	require.Equal(t, Call{ID: "c1", Type: "default"}, call)
-	require.Equal(t, testKey, <-seen)
+	s.Require().NoError(err)
+	s.Require().Equal(Call{ID: "c1", Type: "default"}, call)
+	s.Require().Equal(testKey, <-seen)
 }
 
-func TestACallStreamRefusesDoesNotQuoteTheAPIKey(t *testing.T) {
+func (s *apiKeyInErrorsSuite) TestACallStreamRefusesDoesNotQuoteTheAPIKey() {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
@@ -93,8 +102,8 @@ func TestACallStreamRefusesDoesNotQuoteTheAPIKey(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := callAt(t, t.Context(), server.URL)
+	_, err := callAt(s.T(), s.T().Context(), server.URL)
 
-	require.ErrorContains(t, err, "the call type is not valid")
-	require.NotContains(t, err.Error(), testKey)
+	s.Require().ErrorContains(err, "the call type is not valid")
+	s.Require().NotContains(err.Error(), testKey)
 }
