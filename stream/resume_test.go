@@ -296,10 +296,12 @@ func counting(t *testing.T, router *restartable, firstRetry time.Duration, count
 }
 
 // sent is the next frame the pipeline sends on connection.
-func sent(connection *websocket.Conn) Frame {
-	_ = connection.SetReadDeadline(time.Now().Add(5 * time.Second))
+func sent(t *testing.T, connection *websocket.Conn) Frame {
+	_ = connection.SetReadDeadline(time.Now().Add(3 * time.Second))
 	var frame Frame
-	_ = connection.ReadJSON(&frame)
+	if err := connection.ReadJSON(&frame); err != nil {
+		t.Errorf("the pipeline sent nothing: %v", err)
+	}
 	return frame
 }
 
@@ -315,7 +317,7 @@ func TestAToolResultReadyWhileTheSocketIsDownIsSentOnTheNext(t *testing.T) {
 		func(connection *websocket.Conn) {
 			// The pipeline has read the call, so the router does not send it again.
 			_ = connection.WriteJSON(Frame{"type": "resumed", "cursor": "first.1", "complete": true})
-			answered <- sent(connection)
+			answered <- sent(t, connection)
 			closes(connection, websocket.CloseNormalClosure, "the session ended")
 		},
 	)
@@ -349,11 +351,11 @@ func TestAToolResultLostWithItsSocketIsSentAgain(t *testing.T) {
 			_ = connection.WriteJSON(Frame{"type": "tool_call", "id": "call-1", "turn_id": "turn-1", "name": "count", "arguments": `{}`, "cursor": "first.1"})
 			// The write succeeds for the pipeline, and the connection is cut before the
 			// router takes it.
-			sent(connection)
+			sent(t, connection)
 		},
 		func(connection *websocket.Conn) {
 			_ = connection.WriteJSON(Frame{"type": "resumed", "cursor": "first.1", "complete": true})
-			answered <- sent(connection)
+			answered <- sent(t, connection)
 			closes(connection, websocket.CloseNormalClosure, "the session ended")
 		},
 	)
@@ -370,33 +372,40 @@ func TestAToolResultLostWithItsSocketIsSentAgain(t *testing.T) {
 	}
 }
 
-func TestAToolResultTheRouterIsDoneWithIsNotSentAgain(t *testing.T) {
-	for _, settled := range []string{"tool_call.finished", "tool_result_ignored"} {
-		t.Run(settled, func(t *testing.T) {
-			answered := make(chan Frame, 1)
-			router := newRestartable(t,
-				func(connection *websocket.Conn) {
-					_ = connection.WriteJSON(Frame{"type": "resumed", "cursor": "first.0", "complete": true})
-					_ = connection.WriteJSON(Frame{"type": "tool_call", "id": "call-1", "name": "count", "arguments": `{}`, "cursor": "first.1"})
-					sent(connection)
-					_ = connection.WriteJSON(Frame{"type": settled, "tool_call_id": "call-1", "cursor": "first.2"})
-					closes(connection, websocket.CloseServiceRestart, "router restarting")
-				},
-				func(connection *websocket.Conn) {
-					_ = connection.WriteJSON(Frame{"type": "resumed", "cursor": "first.2", "complete": true})
-					_ = connection.WriteJSON(Frame{"type": "tool_call", "id": "call-2", "name": "count", "arguments": `{}`, "cursor": "first.3"})
-					answered <- sent(connection)
-					closes(connection, websocket.CloseNormalClosure, "the session ended")
-				},
-			)
-			pipeline := counting(t, router, 10*time.Millisecond, func() string { return "counted" })
+func TestAToolResultTheRouterTookIsNotSentAgain(t *testing.T) {
+	settledIsNotSentAgain(t, "tool_call.finished")
+}
 
-			collect(t, pipeline.Events())
+func TestAToolResultTheRouterIgnoredIsNotSentAgain(t *testing.T) {
+	settledIsNotSentAgain(t, "tool_result_ignored")
+}
 
-			if result := <-answered; result["tool_call_id"] != "call-2" {
-				t.Errorf("the reconnected socket was first sent %v, want only the new call's result", result)
-			}
-		})
+// settledIsNotSentAgain has the router answer a result with a frame of type settled before the
+// socket drops, and checks that the next socket is sent only the result of a new call.
+func settledIsNotSentAgain(t *testing.T, settled string) {
+	t.Helper()
+	answered := make(chan Frame, 1)
+	router := newRestartable(t,
+		func(connection *websocket.Conn) {
+			_ = connection.WriteJSON(Frame{"type": "resumed", "cursor": "first.0", "complete": true})
+			_ = connection.WriteJSON(Frame{"type": "tool_call", "id": "call-1", "name": "count", "arguments": `{}`, "cursor": "first.1"})
+			sent(t, connection)
+			_ = connection.WriteJSON(Frame{"type": settled, "tool_call_id": "call-1", "cursor": "first.2"})
+			closes(connection, websocket.CloseServiceRestart, "router restarting")
+		},
+		func(connection *websocket.Conn) {
+			_ = connection.WriteJSON(Frame{"type": "resumed", "cursor": "first.2", "complete": true})
+			_ = connection.WriteJSON(Frame{"type": "tool_call", "id": "call-2", "name": "count", "arguments": `{}`, "cursor": "first.3"})
+			answered <- sent(t, connection)
+			closes(connection, websocket.CloseNormalClosure, "the session ended")
+		},
+	)
+	pipeline := counting(t, router, 10*time.Millisecond, func() string { return "counted" })
+
+	collect(t, pipeline.Events())
+
+	if result := <-answered; result["tool_call_id"] != "call-2" {
+		t.Errorf("the reconnected socket was first sent %v, want only the new call's result", result)
 	}
 }
 

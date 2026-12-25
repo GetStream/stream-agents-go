@@ -648,6 +648,7 @@ func (p *Pipeline) Leave(ctx context.Context) error {
 	defer func() {
 		p.stopWatching()
 		p.mu.Lock()
+		p.unconfirmed = nil
 		p.left = nil
 		p.state = pipelineIdle
 		p.mu.Unlock()
@@ -1154,7 +1155,10 @@ func (p *Pipeline) watch(ctx context.Context, sessionID string, socket *Socket, 
 // One it already took is answered with tool_result_ignored and changes nothing.
 func (p *Pipeline) resend(socket *Socket) {
 	p.mu.Lock()
-	results := slices.Collect(maps.Values(p.unconfirmed))
+	var results []Frame
+	if p.state == pipelineWatching {
+		results = slices.Collect(maps.Values(p.unconfirmed))
+	}
 	p.mu.Unlock()
 	for _, result := range results {
 		if err := socket.Send(result); err != nil {
