@@ -409,6 +409,55 @@ func settledIsNotSentAgain(t *testing.T, settled string) {
 	}
 }
 
+func TestLeavingLetsGoOfAToolResultTheRouterNeverSettled(t *testing.T) {
+	answered := make(chan Frame, 2)
+	pipeline := counting(t, unsettled(t, answered), 10*time.Millisecond, func() string { return "counted" })
+	<-answered
+
+	if err := pipeline.Leave(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(pipeline.unconfirmed) != 0 {
+		t.Errorf("the pipeline still holds %v", pipeline.unconfirmed)
+	}
+}
+
+func TestASessionBeingLeftIsSentNoToolResultAgain(t *testing.T) {
+	answered := make(chan Frame, 2)
+	pipeline := counting(t, unsettled(t, answered), 10*time.Millisecond, func() string { return "counted" })
+	<-answered
+	in := func(state pipelineState) *Socket {
+		pipeline.mu.Lock()
+		defer pipeline.mu.Unlock()
+		pipeline.state = state
+		return pipeline.socket
+	}
+
+	pipeline.resend(in(pipelineLeaving))
+	in(pipelineWatching)
+	if err := pipeline.Leave(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if next := <-answered; next["type"] != "close" {
+		t.Errorf("the socket was sent %v before the close", next)
+	}
+}
+
+// unsettled is a router that asks for one call and never says it took the result. It passes on
+// the result and the frame after it.
+func unsettled(t *testing.T, answered chan<- Frame) *restartable {
+	t.Helper()
+	return newRestartable(t, func(connection *websocket.Conn) {
+		_ = connection.WriteJSON(Frame{"type": "resumed", "cursor": "first.0", "complete": true})
+		_ = connection.WriteJSON(Frame{"type": "tool_call", "id": "call-1", "name": "count", "arguments": `{}`, "cursor": "first.1"})
+		answered <- sent(t, connection)
+		answered <- sent(t, connection)
+		closes(connection, websocket.CloseNormalClosure, "the session ended")
+	})
+}
+
 func TestATextSessionTheRouterEndsIsNotReconnected(t *testing.T) {
 	router := newRestartable(t, func(connection *websocket.Conn) {
 		_ = connection.WriteJSON(Frame{"type": "resumed", "cursor": "first.0", "complete": true})
