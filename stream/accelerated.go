@@ -312,6 +312,9 @@ func Accelerated(config Config) *Pipeline {
 // id it was asked with, so a socket that reconnects is told how that question ended.
 func (p *Pipeline) Awaiting(requestID string) { p.awaiting.Store(requestID) }
 
+// STS is the speech-to-speech model target of the pipeline's config, or "" when it has none.
+func (p *Pipeline) STS() string { return p.config.STS }
+
 // Functions are the caller's own, which the model is offered and this process runs.
 func (p *Pipeline) Functions() *tools.Registry {
 	return p.functions

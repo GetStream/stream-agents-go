@@ -61,8 +61,7 @@ Models public, operations not:
 Known gaps, generated only (docs on getstream.io call some of them raw today): simulations and
 their runs, voices, knowledge documents and URLs beyond ingest and add, scheduled tasks,
 campaigns, channels, connectors, a connection's tools and an imported OAuth grant (oauth2_code
-credentials), SIP trunks, 10DLC and opt-outs, phone
-transfer, digits and release, account, credits, spend limits, usage events, teams, prices,
+credentials), SIP trunks, 10DLC and opt-outs, account, credits, spend limits, usage events, teams, prices,
 stats, policies, provider keys, runs, OCR and classify. Folder sync does not read
 `resume_history:` from agent.yaml yet, so one that names it is refused.
 
@@ -71,7 +70,8 @@ stats, policies, provider keys, runs, OCR and classify. Folder sync does not rea
 - Every refusal is a `*stream.RouterError`, built by `stream.NewRouterError` from the answer.
   Transport failures are wrapped with `%w`, so `errors.Is(err, context.Canceled)` holds.
 - An error that the SDK makes follows the Go convention: one clause, a lowercase first letter,
-  and no period at the end.
+  and no period at the end. A refusal of the caller's input can add a colon and the next step,
+  for example `stream: Transfer needs From, To and SessionID: set the one that is empty`.
 - The SDK retries no HTTP request but one: it cannot know which of the caller's are safe to send twice.
   `RouterError.RetryAfter` says how long the router asked for. The exception is a 403 `wrong_region`
   (`stream/region.go`): the router refuses it before doing anything, so the request is sent once more to
