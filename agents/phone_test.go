@@ -78,9 +78,9 @@ func TestACallPlacedIsInTheAgentsTimezone(t *testing.T) {
 	require.Equal(t, "Europe/Lisbon", zoneOf(t, router))
 }
 
-// placingRouter returns a stand-in router that opens sessions but places no calls. It
-// answers requests to place a call, transfer it and press keys, with session and vendor in
-// the placed call, and keeps the bodies it was sent.
+// placingRouter returns a stand-in router that opens sessions. It answers requests to place a
+// call, transfer it and press keys without ringing a phone, with session and vendor in the
+// placed call, and keeps the bodies it was sent.
 func placingRouter(t *testing.T, session, vendor string) (*worked, string, func(path string) []map[string]any) {
 	t.Helper()
 	router := newWorked(t, nil)
@@ -259,4 +259,77 @@ func TestStartCallTakesHangUpForASpeechToSpeechAgent(t *testing.T) {
 	require.NoError(t, err)
 	defer call.Session.Close(context.WithoutCancel(t.Context()))
 	require.Len(t, sent("/v1/phone/calls"), 1)
+}
+
+func TestAStartCallJoinsTheSessionTheCallWasPlacedFor(t *testing.T) {
+	router, url, _ := placingRouter(t, "session-z", "plivo")
+	agent := placingAgent(t, url, stream.Config{}, nil)
+
+	call, err := agent.StartCall(t.Context(), "+15125551234", "+15125550123")
+	require.NoError(t, err)
+	defer call.Session.Close(context.WithoutCancel(t.Context()))
+
+	router.mu.Lock()
+	defer router.mu.Unlock()
+	require.NotNil(t, router.opened[0].Id)
+	require.Equal(t, "session-z", *router.opened[0].Id)
+}
+
+func startsWithHangUpMessage(t *testing.T, message string) {
+	t.Helper()
+	_, url, sent := placingRouter(t, "session-a", "telnyx")
+	agent := placingAgent(t, url, stream.Config{}, nil)
+
+	call, err := agent.StartCall(t.Context(), "+15125551234", "+15125550123",
+		WithVoicemail(acceleration.SessionVoicemail{Action: acceleration.VoicemailActionHangUp, Message: &message}))
+	require.NoError(t, err)
+	defer call.Session.Close(context.WithoutCancel(t.Context()))
+	require.Len(t, sent("/v1/phone/calls"), 1)
+}
+
+func TestStartCallTakesAHangUpMessageOfAThousandCharacters(t *testing.T) {
+	startsWithHangUpMessage(t, strings.Repeat("a", 1000))
+}
+
+func TestStartCallCountsTheCharactersOfAHangUpMessageNotItsBytes(t *testing.T) {
+	startsWithHangUpMessage(t, strings.Repeat("é", 600))
+}
+
+func TestStartCallTakesAHangUpWithABlankMessage(t *testing.T) {
+	startsWithHangUpMessage(t, "   ")
+}
+
+func TestStartCallRefusesLeaveMessageForAnAgentWhoseFolderIsSpeechToSpeech(t *testing.T) {
+	_, url, sent := placingRouter(t, "session-a", "telnyx")
+	root := t.TempDir()
+	write(t, root, "agent.yaml", "name: jean\nsts: sts-fast\n")
+	agent, err := New(Options{Name: "jean", Dir: root, LLM: stream.Accelerated(stream.Config{
+		Agent: "jean", Backend: stream.Backend{URL: url, CustomerID: "acme"},
+	})})
+	require.NoError(t, err)
+	message, err := stream.LeaveMessage("Please call us back.")
+	require.NoError(t, err)
+
+	_, err = agent.StartCall(t.Context(), "+15125551234", "+15125550123", WithVoicemail(message))
+	require.Error(t, err)
+	require.Empty(t, sent("/v1/phone/calls"))
+}
+
+func TestAStartCallWhoseSessionIsRefusedReturnsTheRefusal(t *testing.T) {
+	session, vendor := "session-a", "telnyx"
+	refusing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/v1/phone/calls" {
+			reply(w, http.StatusAccepted, acceleration.PlacedCall{SessionId: &session, Status: "queued", VendorCallId: "CA1", Vendor: &vendor})
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":{"message":"refused","type":"invalid_request","code":"validation_failed"}}`))
+	}))
+	t.Cleanup(refusing.Close)
+	agent := placingAgent(t, refusing.URL, stream.Config{}, nil)
+
+	call, err := agent.StartCall(t.Context(), "+15125551234", "+15125550123")
+	require.Error(t, err)
+	require.Nil(t, call)
 }

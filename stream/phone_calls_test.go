@@ -104,29 +104,38 @@ func TestPressDigitsSendsTheVendorItWasGiven(t *testing.T) {
 	require.Equal(t, map[string]any{"digits": "2", "vendor": "plivo"}, seen()[0].body)
 }
 
-func TestPressDigitsRefusesNoKeysOrAPathlessCallIDBeforeAnyRequest(t *testing.T) {
+func TestPressDigitsRefusesNoKeysBeforeAnyRequest(t *testing.T) {
 	phone, seen := recording(t, http.StatusNoContent, "")
 
 	require.Error(t, phone.PressDigits(t.Context(), "telnyx", "CA1", ""))
+	require.Empty(t, seen())
+}
+
+func TestPressDigitsRefusesAPathlessCallIDBeforeAnyRequest(t *testing.T) {
+	phone, seen := recording(t, http.StatusNoContent, "")
+
 	for _, id := range []string{"", ".", ".."} {
 		require.Error(t, phone.PressDigits(t.Context(), "telnyx", id, "1"), "%q", id)
 	}
 	require.Empty(t, seen())
 }
 
-func TestPressDigitsKeepsTheKeysOutOfAConnectionError(t *testing.T) {
+// lostConnection returns a Phone whose router closes every connection without an answer.
+func lostConnection(t *testing.T) *Phone {
+	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		hijacker, ok := w.(http.Hijacker)
-		require.True(t, ok)
-		conn, _, err := hijacker.Hijack()
+		conn, _, err := w.(http.Hijacker).Hijack()
 		require.NoError(t, err)
 		_ = conn.Close()
 	}))
 	t.Cleanup(server.Close)
 	phone, err := NewPhone(Backend{URL: server.URL, CustomerID: "acme"})
 	require.NoError(t, err)
+	return phone
+}
 
-	err = phone.PressDigits(t.Context(), "telnyx", "CA1", "4321")
+func TestPressDigitsKeepsTheKeysOutOfAConnectionError(t *testing.T) {
+	err := lostConnection(t).PressDigits(t.Context(), "telnyx", "CA1", "4321")
 	require.Error(t, err)
 	require.NotContains(t, err.Error(), "4321", "keys pressed can be a PIN")
 }
@@ -222,4 +231,36 @@ func TestLeaveMessageTakesOneToAThousandCharacters(t *testing.T) {
 		require.Error(t, err, "%q", message)
 	}
 	require.Equal(t, acceleration.VoicemailActionHangUp, HangUp().Action)
+}
+
+func TestTransferReturnsALostConnection(t *testing.T) {
+	_, err := lostConnection(t).Transfer(t.Context(), Transfer{From: "+15125550100", To: "+15125550199", SessionID: "s1"})
+	require.Error(t, err)
+}
+
+func TestReleaseReturnsALostConnection(t *testing.T) {
+	require.Error(t, lostConnection(t).Release(t.Context(), "+15125559876"))
+}
+
+func TestPlaceReturnsALostConnection(t *testing.T) {
+	_, err := lostConnection(t).Place(t.Context(), OutboundCall{From: "+15125550100", To: "+15125550123"})
+	require.Error(t, err)
+}
+
+func TestPlaceRoundsARingTimeUpAndNotToTheNearestSecond(t *testing.T) {
+	phone, seen := recording(t, http.StatusAccepted, `{"status": "queued", "vendor_call_id": "CA1"}`)
+
+	_, err := phone.Place(t.Context(), OutboundCall{From: "+15125550100", To: "+15125550123", RingTimeout: 1100 * time.Millisecond})
+	require.NoError(t, err)
+	require.Equal(t, float64(2), seen()[0].body["ring_timeout_seconds"])
+}
+
+func TestLeaveMessageTakesExactlyOneThousandCharacters(t *testing.T) {
+	_, err := LeaveMessage(strings.Repeat("a", 1000))
+	require.NoError(t, err)
+}
+
+func TestLeaveMessageRefusesOneThousandAndOneCharacters(t *testing.T) {
+	_, err := LeaveMessage(strings.Repeat("a", 1001))
+	require.Error(t, err)
 }

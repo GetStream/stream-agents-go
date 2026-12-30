@@ -153,7 +153,7 @@ func WithVoicemail(voicemail acceleration.SessionVoicemail) CallOption {
 
 // WithRingTimeout sets how long the phone rings before the call stops, in whole seconds,
 // rounded up. Without it, the vendor's default is used, and that is long enough to reach
-// voicemail. The router decides which ring times it takes.
+// voicemail. The router refuses a ring time that it does not accept.
 func WithRingTimeout(timeout time.Duration) CallOption {
 	return func(o *callOptions) { o.ringTimeout = timeout }
 }
@@ -196,29 +196,31 @@ func (c *OutboundCall) PressDigits(ctx context.Context, digits string) error {
 	return c.phone.PressDigits(ctx, c.Vendor, c.VendorCallID, digits)
 }
 
-// Transfer calls the person at to from your phone number from, and puts that person into
-// this call when they answer. The person already on the call stays on it. If to does not
-// answer, the call goes on. The second call carries the agent's CostTracking labels.
-// Server side only.
+// Transfer places a second call from your phone number from to the number to. The person who
+// answers joins this call. The person already on this call stays on it, and if nobody answers
+// at to, this call goes on. The second call carries the agent's CostTracking labels. Server
+// side only.
 //
-// A *stream.RouterError with Code call_not_confirmed means that the call can still ring, so
-// do not transfer again at once.
+// A *stream.RouterError with Code call_not_confirmed means that the second call can still
+// ring, so do not transfer again at once.
 func (c *OutboundCall) Transfer(ctx context.Context, from, to string) (acceleration.PlacedCall, error) {
 	return c.phone.Transfer(ctx, stream.Transfer{From: from, To: to, SessionID: c.SessionID, Tags: c.tags})
 }
 
-// StartCall places a call to to from your phone number from, and returns the call with the
-// agent's session in its Session field. Use the call to press keys or to transfer it.
+// StartCall places a call from your phone number from to the number to, and returns the call
+// with the agent's session in its Session field. Use the call to press keys or to transfer it.
 //
 // The agent knows that it placed the call: it waits until a recording ends and answers
 // phone menus, and does not talk over them. If the line is busy, or the call ends without
 // an answer before the session opens, the error is a *stream.RouterError with Code
-// call_unanswered.
+// call_unanswered. A *stream.RouterError with Code call_not_confirmed means that the call can
+// still ring, so do not call StartCall again at once.
 //
-// StartCall checks the WithVoicemail action before it places the call: the length of its
-// message, and LeaveMessage with a speech-to-speech pipeline (Config.STS). An agent without
-// LLM runs a config stored on the router, which StartCall cannot see. If that config is speech
-// to speech, the router refuses LeaveMessage when it opens the session, after the phone rings.
+// StartCall refuses a voicemail message of the wrong length before it places the call. It also
+// refuses LeaveMessage when the agent is speech to speech: its pipeline sets Config.STS, or its
+// agent.yaml sets sts. An agent with no LLM, or a pipeline that sets Config.Agent or
+// Config.ConfigID, runs a config stored on the router. StartCall cannot see that config. If it
+// is speech to speech, the router refuses LeaveMessage after the phone rings.
 func (a *Agent) StartCall(ctx context.Context, from, to string, options ...CallOption) (*OutboundCall, error) {
 	if from == "" || to == "" {
 		return nil, errors.New("agents: StartCall needs from and to: pass both numbers in E.164 format")
@@ -227,7 +229,9 @@ func (a *Agent) StartCall(ctx context.Context, from, to string, options ...CallO
 	for _, option := range options {
 		option(&set)
 	}
-	speechToSpeech := a.options.LLM != nil && a.options.LLM.STS() != ""
+	// Sync sends the sts of agent.yaml, so the stored config is speech to speech too.
+	speechToSpeech := a.options.LLM.STS() != "" ||
+		(a.folder != nil && a.folder.Settings.STS != nil && *a.folder.Settings.STS != "")
 	if err := checkVoicemail(set.voicemail, speechToSpeech); err != nil {
 		return nil, err
 	}

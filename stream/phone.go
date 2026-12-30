@@ -258,7 +258,7 @@ func (p *Phone) Place(ctx context.Context, call OutboundCall) (acceleration.Plac
 		request.SessionId = &call.SessionID
 	}
 	if call.RingTimeout > 0 {
-		// Up, not down: 500ms truncated to 0 would ask for the vendor's default ring.
+		// Round up: 500ms rounded down is 0, and 0 asks for the vendor's default ring time.
 		seconds := int(math.Ceil(call.RingTimeout.Seconds()))
 		request.RingTimeoutSeconds = &seconds
 	}
@@ -319,12 +319,13 @@ type Transfer struct {
 	Tags map[string]string
 }
 
-// Transfer calls To from From and puts the person who answers into the call of SessionID. It
-// returns when the vendor accepts the call, before To rings. The person already on the call
-// stays on it, and if To does not answer, the call goes on as it was. Server side only.
+// Transfer places a second call from From to To. The person who answers joins the call of
+// SessionID. It returns when the vendor accepts the second call, before To rings. The person
+// already on the call of SessionID stays on it, and if To does not answer, that call goes on
+// as it was. Server side only.
 //
-// A *RouterError with Code call_not_confirmed means that the call can still ring, so do not
-// transfer again at once.
+// A *RouterError with Code call_not_confirmed means that the second call can still ring, so
+// do not transfer again at once.
 func (p *Phone) Transfer(ctx context.Context, transfer Transfer) (acceleration.PlacedCall, error) {
 	var placed acceleration.PlacedCall
 	if transfer.From == "" || transfer.To == "" || transfer.SessionID == "" {
